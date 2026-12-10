@@ -517,7 +517,7 @@ feedback vêm em seguida.
 `POST /v1/suggestions` — autenticado pelo session cookie (via BFF)
 
 ```json
-{ "occasion": "birthday", "relationship": "friend", "locale": "en", "regenerate": false }
+{ "occasion": { "kind": "birthday" }, "relationship": { "kind": "other", "label": "Book club mentor" }, "locale": "en", "regenerate": false }
 ```
 
 Resposta **200**:

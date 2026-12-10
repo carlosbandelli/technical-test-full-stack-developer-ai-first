@@ -3,6 +3,19 @@
 .env.*
 !.env.example
 *.pem
+# Private keys and Firebase/GCP service-account credentials: a leak here is full project access
+*.key
+*service-account*.json
+# Firebase console's default download name, plus gcloud ADC and the camelCase variant
+*firebase-adminsdk*.json
+serviceAccount*.json
+application_default_credentials.json
+# Emulator exports can contain seeded users and passwords
+emulator-data/
+# Emulator debug logs can echo tokens and request payloads
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
 .mcp.json
 .claude/settings.local.json
 .claude/state/

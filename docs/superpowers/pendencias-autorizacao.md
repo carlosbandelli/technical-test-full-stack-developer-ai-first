@@ -13,6 +13,10 @@ Formato: `- [ ] AAAA-MM-DD · Task · o que precisa ser autorizado · por quê �
 - [ ] 2026-12-10 · 13.3 · Fork de `smash-gift/fullstack-dev-test` + PR · publicação externa · task 13.3
 - [ ] 2026-12-10 · 13.2 · Escrever "How I used AI" no README · o plano pede que seja do dono · fica um marcador na 13.2
 
+- [ ] 2026-12-10 · 1.4 · Instalar o gitleaks (`winget install Gitleaks.Gitleaks`) · o download do binário pelo Claude foi negado pelas permissões · scan e prova de defeito da 1.4
+- [ ] 2026-12-10 · S2, S3, 6.x, S7 · Ligar o Docker Desktop · Redis (Testcontainers), compose, réplicas, imagem dos emuladores · 6.2, 6.3, 7.x, 10.1
+- [ ] 2026-12-10 · S2, S3 · Instalar Java 21 (`winget install EclipseAdoptium.Temurin.21.JDK`); hoje há Java 8 · emuladores do Firebase exigem Java 11+ · 2.1 em diante
+
 ## Resolvidas
 
 (nenhuma)

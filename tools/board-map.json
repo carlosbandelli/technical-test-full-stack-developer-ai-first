@@ -10,7 +10,7 @@
       "number": 2,
       "node": "I_kwDOWOiVcM8AAAABnPGAEg",
       "item": "PVTI_lAHOBMLW6c4BvYG8zhQU9WE",
-      "status": "Todo"
+      "status": "In Progress"
     },
     "E3": {
       "number": 3,
@@ -65,7 +65,7 @@
       "node": "I_kwDOWOiVcM8AAAABnPH1yg",
       "item": "PVTI_lAHOBMLW6c4BvYG8zhQU_gc",
       "epic": "E2",
-      "status": "Todo"
+      "status": "In Progress"
     },
     "S5": {
       "number": 29,
@@ -179,14 +179,14 @@
       "node": "I_kwDOWOiVcM8AAAABnPHB7A",
       "item": "PVTI_lAHOBMLW6c4BvYG8zhQU-WE",
       "story": "S1",
-      "status": "In Progress"
+      "status": "Done"
     },
     "1.4": {
       "number": 15,
       "node": "I_kwDOWOiVcM8AAAABnPHGog",
       "item": "PVTI_lAHOBMLW6c4BvYG8zhQU-dk",
       "story": "S1",
-      "status": "Todo"
+      "status": "In Progress"
     },
     "2.1": {
       "number": 17,
@@ -235,7 +235,7 @@
       "node": "I_kwDOWOiVcM8AAAABnPH66w",
       "item": "PVTI_lAHOBMLW6c4BvYG8zhQU_kw",
       "story": "S4",
-      "status": "Todo"
+      "status": "In Progress"
     },
     "4.2": {
       "number": 26,

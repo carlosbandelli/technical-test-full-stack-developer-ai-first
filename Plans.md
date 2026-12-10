@@ -45,7 +45,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 | 1.1 | npm workspaces (`backend`, `web`), TS strict, shared tsconfig, ESLint + Prettier, Vitest; root scripts `lint`/`typecheck`/`test` (= `test:unit`, no Java) and `test:integration` (emulators + Redis) | `lint`, `typecheck`, `test` green at root with a sample test | 0.2 | cc:done |
 | 1.2 | dependency-cruiser: modules only via `index.ts`; `domain`/`application` never import adapters or infra libs (fastify, @google/genai, firebase-admin, ioredis) | `npm run depcruise` green; a deliberate violation makes it fail | 1.1 | cc:done |
 | 1.3 | Backend skeleton: Fastify app factory, env config validated by zod (`GEMINI_API_KEY` optional), pino logger (`requestId`, `replicaId`), `GET /health/live` | `inject()` test for `/health/live`; invalid env fails fast; missing Gemini key does not | 1.1 | cc:done |
-| 1.4 | [skip:tdd] `.env.example`, secrets in `.gitignore`, gitleaks config | gitleaks passes; no secret tracked | 1.1 | cc:TODO |
+| 1.4 | [skip:tdd] `.env.example`, secrets in `.gitignore`, gitleaks config | gitleaks passes; no secret tracked | 1.1 | cc:done |
 
 ## S2 — Firebase emulators & seed (Epic E1) · agent: `backend-developer`
 

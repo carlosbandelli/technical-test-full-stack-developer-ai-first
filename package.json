@@ -20,7 +20,8 @@
     "test:integration": "vitest run --project integration --passWithNoTests",
     "check": "npm run lint && npm run typecheck && npm test && npm run depcruise && npm run format:check",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "secrets:scan": "gitleaks git --redact --config .gitleaks.toml . && gitleaks dir --redact --config .gitleaks.toml ."
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
