@@ -1,10 +1,10 @@
-# PendÃªncias de autorizaÃ§Ã£o
+# Pendências de autorização
 
-Itens que precisam da confirmaÃ§Ã£o do usuÃ¡rio. O orquestrador anota aqui e **segue com o que nÃ£o depende
-deles**; revisamos juntos depois. (Pasta `docs/superpowers/` Ã© interna: sai no filtro se o repositÃ³rio for
+Itens que precisam da confirmação do usuário. O orquestrador anota aqui e **segue com o que não depende
+deles**; revisamos juntos depois. (Pasta `docs/superpowers/` é interna: sai no filtro se o repositório for
 publicado.)
 
-Formato: `- [ ] AAAA-MM-DD Â· Task Â· o que precisa ser autorizado Â· por quÃª Â· o que fica bloqueado`
+Formato: `- [ ] AAAA-MM-DD · Task · o que precisa ser autorizado · por quê · o que fica bloqueado`
 
 ## Abertas
 
