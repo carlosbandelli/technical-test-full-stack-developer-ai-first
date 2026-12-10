@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.base.json",
+  // No ambient @types/* leak in; the Next.js app (task 9.1) opts into what it needs.
+  "compilerOptions": { "types": [] },
+  "include": ["src"]
+}

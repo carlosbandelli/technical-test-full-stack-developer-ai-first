@@ -42,7 +42,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 1.1 | npm workspaces (`backend`, `web`), TS strict, shared tsconfig, ESLint + Prettier, Vitest; root scripts `lint`/`typecheck`/`test` (= `test:unit`, no Java) and `test:integration` (emulators + Redis) | `lint`, `typecheck`, `test` green at root with a sample test | 0.2 | cc:TODO |
+| 1.1 | npm workspaces (`backend`, `web`), TS strict, shared tsconfig, ESLint + Prettier, Vitest; root scripts `lint`/`typecheck`/`test` (= `test:unit`, no Java) and `test:integration` (emulators + Redis) | `lint`, `typecheck`, `test` green at root with a sample test | 0.2 | cc:done |
 | 1.2 | dependency-cruiser: modules only via `index.ts`; `domain`/`application` never import adapters or infra libs (fastify, @google/genai, firebase-admin, ioredis) | `npm run depcruise` green; a deliberate violation makes it fail | 1.1 | cc:TODO |
 | 1.3 | Backend skeleton: Fastify app factory, env config validated by zod (`GEMINI_API_KEY` optional), pino logger (`requestId`, `replicaId`), `GET /health/live` | `inject()` test for `/health/live`; invalid env fails fast; missing Gemini key does not | 1.1 | cc:TODO |
 | 1.4 | [skip:tdd] `.env.example`, secrets in `.gitignore`, gitleaks config | gitleaks passes; no secret tracked | 1.1 | cc:TODO |
@@ -51,7 +51,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 2.1 | [feature:security] `firebase.json` (Firestore + Auth emulators, project `demo-smash`), `firestore.rules` deny-all, `firestore.indexes.json` | Rules test (`@firebase/rules-unit-testing`) proves browser access denied | 1.1 | cc:TODO |
+| 2.1 | [feature:security] `firebase.json` (Firestore + Auth emulators, project `demo-smash`), `firestore.rules` deny-all, `firestore.indexes.json` | Rules test (`@firebase/rules-unit-testing`) proves browser access denied; `test:integration` drops `--passWithNoTests` and runs via `firebase emulators:exec` | 1.1 | cc:TODO |
 | 2.2 | [feature:security] `shared/kernel` (`TenantId` VO `^[a-z0-9-]{1,40}$`, `TenantContext`, errors, `Clock`, `IdGenerator`) and `shared/platform` (Admin SDK clients); `TenantScopedRepository` base (`tenants/{tenantId}/...` only); lint rule forbidding `collection`/`doc`/`collectionGroup`/`getAll`/`runTransaction` outside it | Unit tests on `TenantId` and path building; lint fails on each forbidden call | 2.1, 1.2 | cc:TODO |
 | 2.3 | Idempotent seed: tenants `acme` (warm, en) and `globex` (formal, pt-BR) with brand voice, tone, quota, fallback templates; one demo user each with `tenantId` claim | Seed runs twice without duplicates; emulator test reads both tenants and claims | 2.2 | cc:TODO |
 

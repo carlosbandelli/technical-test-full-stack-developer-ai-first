@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.base.json",
+  // Two typecheck levels: this root project only covers config files (vitest.config.ts);
+  // each workspace typechecks its own src/ (see the root `typecheck` script).
+  "compilerOptions": { "types": ["node"] },
+  "include": ["vitest.config.ts"]
+}

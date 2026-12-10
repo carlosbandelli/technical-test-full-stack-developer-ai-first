@@ -1,0 +1,41 @@
+import eslint from '@eslint/js';
+import { defineConfig } from 'eslint/config';
+import prettier from 'eslint-config-prettier';
+import tseslint from 'typescript-eslint';
+
+export default defineConfig(
+  {
+    ignores: [
+      '**/dist/**',
+      '**/coverage/**',
+      '**/node_modules/**',
+      '**/.next/**',
+      '**/next-env.d.ts',
+      '.code-review-graph/**',
+      '.codegraph/**',
+      '.claude/**',
+    ],
+  },
+  eslint.configs.recommended,
+  {
+    // tsx/mts/cts included so the Next.js app (task 9.1) is linted from day one.
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
+    languageOptions: {
+      parserOptions: {
+        // Type-aware rules for every workspace; each tsconfig only includes its own src/.
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      '@typescript-eslint/consistent-type-imports': 'error',
+    },
+  },
+  {
+    // Plain JS config files are not part of any tsconfig, so skip type-aware linting there.
+    files: ['**/*.js'],
+    extends: [tseslint.configs.disableTypeChecked],
+  },
+  prettier,
+);
