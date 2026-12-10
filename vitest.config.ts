@@ -10,7 +10,7 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['{backend,web}/src/**/*.test.{ts,tsx}'],
+          include: ['{backend,web}/src/**/*.test.{ts,tsx}', 'tools/**/*.test.ts'],
           exclude: ['**/node_modules/**', '**/*.int.test.{ts,tsx}'],
         },
       },

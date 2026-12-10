@@ -14,13 +14,18 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && npm run typecheck --workspaces",
     "test": "npm run test:unit",
     "test:unit": "vitest run --project unit",
+    "depcruise": "npm run depcruise:backend && npm run depcruise:web",
+    "depcruise:backend": "depcruise backend/src --config .dependency-cruiser.cjs --ts-config backend/tsconfig.json",
+    "depcruise:web": "depcruise web/src --config .dependency-cruiser.cjs --ts-config web/tsconfig.json",
     "test:integration": "vitest run --project integration --passWithNoTests",
+    "check": "npm run lint && npm run typecheck && npm test && npm run depcruise && npm run format:check",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@types/node": "^22.20.8",
+    "dependency-cruiser": "^18.9.1",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "prettier": "^3.10.2",

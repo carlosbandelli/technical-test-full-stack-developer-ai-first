@@ -14,6 +14,8 @@ export default defineConfig(
       '.code-review-graph/**',
       '.codegraph/**',
       '.claude/**',
+      // Deliberately broken sources that prove the architecture rules; not part of any tsconfig.
+      'tools/depcruise-fixtures/**',
     ],
   },
   eslint.configs.recommended,

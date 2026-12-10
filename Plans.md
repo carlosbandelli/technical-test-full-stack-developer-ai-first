@@ -43,7 +43,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
 | 1.1 | npm workspaces (`backend`, `web`), TS strict, shared tsconfig, ESLint + Prettier, Vitest; root scripts `lint`/`typecheck`/`test` (= `test:unit`, no Java) and `test:integration` (emulators + Redis) | `lint`, `typecheck`, `test` green at root with a sample test | 0.2 | cc:done |
-| 1.2 | dependency-cruiser: modules only via `index.ts`; `domain`/`application` never import adapters or infra libs (fastify, @google/genai, firebase-admin, ioredis) | `npm run depcruise` green; a deliberate violation makes it fail | 1.1 | cc:TODO |
+| 1.2 | dependency-cruiser: modules only via `index.ts`; `domain`/`application` never import adapters or infra libs (fastify, @google/genai, firebase-admin, ioredis) | `npm run depcruise` green; a deliberate violation makes it fail | 1.1 | cc:done |
 | 1.3 | Backend skeleton: Fastify app factory, env config validated by zod (`GEMINI_API_KEY` optional), pino logger (`requestId`, `replicaId`), `GET /health/live` | `inject()` test for `/health/live`; invalid env fails fast; missing Gemini key does not | 1.1 | cc:TODO |
 | 1.4 | [skip:tdd] `.env.example`, secrets in `.gitignore`, gitleaks config | gitleaks passes; no secret tracked | 1.1 | cc:TODO |
 
@@ -112,8 +112,8 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 9.1 | Next.js App Router, feature-based structure (`app/`, `features/`, `shared/`), `shared/lib/api-client`, CSP | Build + lint + typecheck green | 1.1 | cc:TODO |
-| 9.2 | [feature:security] BFF Route Handlers: `api/auth/session`, `api/auth/logout`, `api/suggestions`; host-only httpOnly SameSite=Lax cookie, `Secure` by env; `Origin` check; forwards `X-Forwarded-Host`; 15 s timeout + friendly error | Route handler tests (API mocked) | 9.1, 3.2 | cc:TODO |
+| 9.1 | Next.js App Router, feature-based structure (`app/`, `features/`, `shared/`), `shared/lib/api-client`, CSP | Build + lint + typecheck green; depcruise rules with fixtures: `features/*/components` never import `hooks/` or `api.ts`; `app/` (outside `app/api`) imports features only via `index.ts` | 1.1 | cc:TODO |
+| 9.2 | [feature:security] BFF Route Handlers: `api/auth/session`, `api/auth/logout`, `api/suggestions`; host-only httpOnly SameSite=Lax cookie, `Secure` by env; `Origin` check; forwards `X-Forwarded-Host`; 15 s timeout + friendly error | Route handler tests (API mocked); depcruise rule with fixture: the server API client is importable only from `web/src/app/api/**` (+ `import 'server-only'`) | 9.1, 3.2 | cc:TODO |
 | 9.3 | [feature:a11y] `auth` feature: login per subdomain with Firebase client SDK (emulator), container hook + presentational form | Component + hook tests | 9.2 | cc:TODO |
 | 9.4 | [feature:a11y] `suggestions` feature: form (lists + Other, locale), list, loading/success/error, Regenerate, copy, fallback notice; works at 375 px | Component + hook tests; manual check at 375 px | 9.2 | cc:TODO |
 
