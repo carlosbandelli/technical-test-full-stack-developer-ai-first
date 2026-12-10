@@ -64,9 +64,12 @@ async function violations(baseDir: string, severity: 'error' | 'warn'): Promise<
       )
       .map((v) => {
         // npm targets are cut at the package folder: the entry file differs between versions.
-        const to = v.to
+        const cut = v.to
           .replace(/^(\.\.\/)+/, '')
           .replace(/(node_modules\/(@[^/]+\/)?[^/]+)\/.*$/, '$1');
+        // imports-npm-* fixtures name a package that may or may not be installed: bare name when
+        // unresolved, node_modules/<name> once a workspace depends on it. Normalize to the bare name.
+        const to = v.from.includes('imports-npm-') ? cut.replace(/^node_modules\//, '') : cut;
         return `${v.rule.name} | ${v.from} -> ${to}`;
       }),
   );

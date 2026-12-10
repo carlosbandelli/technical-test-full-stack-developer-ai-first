@@ -97,6 +97,7 @@ Ajustes técnicos que não reabrem decisões do dono:
 | 10 | Subdomínio chega à API por `X-Forwarded-Host` vindo do BFF (API não exposta publicamente); BFF confere `Origin` (os subdomínios de `localhost` são o mesmo *site*, `SameSite` não separa tenants); cookie host-only; `Secure` por ambiente |
 | 11 | Testes: `test:unit` (sem Java, roda em toda task) e `test:integration` (via `firebase emulators:exec` + Redis) |
 | 13 | **Node 22 LTS** (`.nvmrc`, `engines >=22.12`): o Vitest 5 não suporta Node 20. Backend com `module`/`moduleResolution: NodeNext` (roda em Node ESM com imports `.js`); web com `Bundler` (Next.js) |
+| 14 | O `index.ts` de um módulo exporta **só domínio + aplicação**; o composition root (`app.ts`/`main.ts`) importa os plugins HTTP direto de `adapters/in/http` e liga os adaptadores de saída. IDs persistidos (histórico, feedback) são **gerados no servidor**, nunca o `x-request-id` do cliente. Logs registram método + caminho **sem query string** (nada de texto livre do usuário) |
 | 12 | Cota mensal conta **só chamadas reais ao LLM** (cache e fallback não consomem); perda da cota se o Redis reiniciar sem AOF fica documentada |
 
 ## Escopo (2026-12-10)

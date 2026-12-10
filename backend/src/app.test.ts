@@ -1,0 +1,124 @@
+import type { FastifyInstance } from 'fastify';
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildApp } from './app.js';
+import { loadConfig } from './modules/shared/platform/config.js';
+
+const config = loadConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent', REPLICA_ID: 'replica-a' });
+
+const apps: FastifyInstance[] = [];
+async function build(deps: Partial<Parameters<typeof buildApp>[0]> = {}) {
+  const app = await buildApp({ config, ...deps });
+  apps.push(app);
+  return app;
+}
+
+function captureLogs() {
+  const lines: string[] = [];
+  return { lines, stream: { write: (line: string) => void lines.push(line) } };
+}
+
+describe('buildApp', () => {
+  afterEach(async () => {
+    await Promise.all(apps.splice(0).map((app) => app.close()));
+  });
+
+  it('serves GET /health/live', async () => {
+    const app = await build();
+
+    const response = await app.inject({ method: 'GET', url: '/health/live' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ status: 'ok', replicaId: 'replica-a' });
+  });
+
+  it('boots without a Gemini key', async () => {
+    expect(config.GEMINI_API_KEY).toBeUndefined();
+    await expect(buildApp({ config })).resolves.toBeDefined();
+  });
+
+  it('echoes a safe x-request-id and replaces an unsafe one', async () => {
+    const app = await build();
+
+    const safe = await app.inject({
+      method: 'GET',
+      url: '/health/live',
+      headers: { 'x-request-id': 'abc-123' },
+    });
+    const unsafe = await app.inject({
+      method: 'GET',
+      url: '/health/live',
+      headers: { 'x-request-id': 'bad id\n{"x":1}' },
+    });
+    const missing = await app.inject({ method: 'GET', url: '/health/live' });
+
+    expect(safe.headers['x-request-id']).toBe('abc-123');
+    expect(unsafe.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(missing.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('rejects bodies over 16 KiB with 413', async () => {
+    const app = await build();
+    // A real POST route: the limit must be exercised on a route that reads the body.
+    app.post('/test-body', () => ({ ok: true }));
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/test-body',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({ blob: 'x'.repeat(17 * 1024) }),
+    });
+
+    expect(response.statusCode).toBe(413);
+  });
+
+  it('boots with a blank GEMINI_API_KEY', async () => {
+    const blank = loadConfig({ GEMINI_API_KEY: '', LOG_LEVEL: 'silent' });
+    const app = await build({ config: blank });
+
+    expect((await app.inject({ url: '/health/live' })).statusCode).toBe(200);
+  });
+
+  describe('logging', () => {
+    const logConfig = loadConfig({
+      NODE_ENV: 'test',
+      LOG_LEVEL: 'info',
+      REPLICA_ID: 'replica-a',
+      GEMINI_API_KEY: 'fake-secret-key',
+    });
+
+    it('puts replicaId and requestId on every request line and omits the query string', async () => {
+      const { lines, stream } = captureLogs();
+      const app = await build({ config: logConfig, logStream: stream });
+
+      await app.inject({
+        url: '/health/live?q=secret',
+        headers: { 'x-request-id': 'req-1', cookie: 'sid=abc', authorization: 'Bearer tok' },
+      });
+
+      const requestLines = lines
+        .map((l) => JSON.parse(l) as Record<string, unknown>)
+        .filter((l) => l.req ?? l.res);
+      expect(requestLines).toHaveLength(2);
+      for (const line of requestLines) {
+        expect(line).toMatchObject({ replicaId: 'replica-a', requestId: 'req-1' });
+      }
+      expect(requestLines[0]?.req).toEqual({ method: 'GET', url: '/health/live' });
+      const output = lines.join('');
+      expect(output).not.toContain('secret');
+      expect(output).not.toContain('sid=abc');
+      expect(output).not.toContain('Bearer tok');
+    });
+
+    it('redacts GEMINI_API_KEY at the top level and nested', async () => {
+      const { lines, stream } = captureLogs();
+      const app = await build({ config: logConfig, logStream: stream });
+
+      app.log.info(logConfig, 'top level');
+      app.log.info({ config: logConfig }, 'nested');
+
+      const output = lines.join('');
+      expect(output).not.toContain('fake-secret-key');
+      expect(output).toContain('[redacted]');
+    });
+  });
+});
