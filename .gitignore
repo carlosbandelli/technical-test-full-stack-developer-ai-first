@@ -1,0 +1,38 @@
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+*.pem
+.mcp.json
+.claude/settings.local.json
+.claude/state/
+.claude/sessions/
+.claude/memory/
+CLAUDE.local.md
+
+# Índices locais das ferramentas de mapa
+.code-review-graph/
+.cartographer/
+.archify/
+docs/diagramas/*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+coverage/
+
+# SO / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
