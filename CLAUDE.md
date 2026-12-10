@@ -4,10 +4,16 @@ Guia para o Claude Code neste repositório.
 
 ## Projeto
 
-**Technical Test — Full Stack Developer AI-First**: repositório de teste técnico; o contexto do código vem do code-review-graph e do CodeGraph. Repositório `carlosbandelli/technical-test-full-stack-developer-ai-first` (público).
+**Technical Test — Full Stack Developer AI-First (Smash)**: sugestões de mensagens de presente via Gemini, multi-tenant.
+Repositório `carlosbandelli/technical-test-full-stack-developer-ai-first` (público). Entrega final: fork de
+`smash-gift/fullstack-dev-test`, branch `solution/fullstack-test`, PR (com autorização).
 
-Escopo, stack e arquitetura: definidos no brainstorming e registrados em `docs/superpowers/specs/`; plano em
-`Plans.md`. (Atualize esta seção e a "Codebase Overview" quando o design for aprovado.)
+- **Design aprovado**: `docs/superpowers/specs/2026-12-10-smash-gift-messages-design.md` (vale sobre o plano).
+- **Plano detalhado**: `docs/plano-teste-smash.md`. **Tasks**: `Plans.md`.
+- **Stack**: monorepo npm (`backend/` Fastify + TS, `web/` Next.js App Router), Firestore + Firebase Auth nos
+  emuladores (`demo-smash`), Redis, Gemini (`@google/genai`), cockatiel, Docker Compose com 2 réplicas + Traefik.
+  Sem Terraform, sem RBAC.
+- **Idioma**: código, comentários, commits, issues e README em **inglês**; conversa com o usuário em pt-BR.
 
 ## Codebase Overview
 
@@ -25,12 +31,16 @@ A definir. Quando houver código, rodar o cartographer e manter o resumo aqui; d
 - **Autonomia depois do plano aprovado**: seguir task após task sem pedir "pode" a cada uma. O que precisar de
   autorização (ações irreversíveis ou externas, publicação, decisões de produto) vai para
   `docs/superpowers/pendencias-autorizacao.md` e o trabalho segue no que não depende disso.
-- **Board no GitHub**: cada etapa do plano vira uma issue (Epic > Story > Task, via sub-issues e labels) num
-  GitHub Project com colunas **Todo / In Progress / Done**. Ao começar uma task, mover para In Progress; ao
-  fechar (testes verdes + revisão + commit), mover para Done. Story e Epic acompanham a primeira e a última task.
+- **Board no GitHub** (Project #6): Epic > Story > Task (sub-issues + labels), colunas **Todo / In Progress /
+  Done**, espelhando o `Plans.md`. **O especialista move o próprio card**: `python tools/board.py move <task>
+  "In Progress"` ao começar e `python tools/board.py move <task> Done` depois de gate + revisão + commit (Story e
+  Epic acompanham sozinhos). Task nova no `Plans.md` → `python tools/board.py create` (idempotente).
+- **Revisão de cada task** (como no sistema-teg), em paralelo e só leitura: `critical-adversarial-review`
+  (principal), `code-reviewer` e `revisor-regras-smash` (+ `security-auditor` em auth/isolamento). Achado
+  confirmado volta ao especialista dono do arquivo; depois, gate `quality-gates`.
 - **Uma task por vez**, executada por **subagente especialista** (ferramenta Agent). O Claude orquestra:
-  passa o contexto, escolhe o subagente, verifica a entrega (testes, lint, typecheck, build), manda para o
-  `code-reviewer`, aplica as correções, commita, faz push e move o card.
+  passa o contexto, escolhe o subagente, verifica a entrega (testes, lint, typecheck, build), manda para os
+  três revisores, devolve os achados ao especialista, commita e faz push (o especialista move o card).
 - **TDD**: teste antes, visto falhando, depois verde. Gates de qualidade precisam falhar sob defeito
   deliberado (skill `quality-gates`).
 - **Comentários**: explicam as decisões (o porquê), não o óbvio.
@@ -40,6 +50,8 @@ A definir. Quando houver código, rodar o cartographer e manter o resumo aqui; d
 
 ## Arquitetura padrão
 
+- **Desvio deste projeto** (design): hexágono por módulo com `adapters/in` (= `interface`) e `adapters/out`
+  (= `infrastructure`); `shared/kernel` + `shared/platform`; frontend feature-based + Container/Presentational.
 - **Backend**: POO + SOLID + DDD tático (entidade/aggregate root, value objects, erros de domínio, portas no
   domínio, application service, DTO + mapper, composition root com injeção de dependência), organizado como
   **monólito modular**: `src/modules/<modulo>/{domain,application,infrastructure,interface,ui}`, cada módulo com
@@ -51,10 +63,11 @@ A definir. Quando houver código, rodar o cartographer e manter o resumo aqui; d
 
 ## Contexto para os subagentes
 
-- Antes de cada task: consultar o **code-review-graph** (contexto mínimo + raio de impacto dos arquivos-alvo) e
-  passar o resultado + `docs/CODEBASE_MAP.md` no prompt do subagente (subagentes não têm o MCP).
-- Depois de cada task: atualizar o grafo (`build_or_update_graph_tool`).
-- Ao fechar cada Story: atualizar o mapa do **cartographer** (`docs/CODEBASE_MAP.md`).
+- Antes de cada task: consultar o **CodeGraph** (`codegraph_explore` com os símbolos/arquivos-alvo: fonte +
+  chamadores + raio de impacto) e passar o resultado + `docs/CODEBASE_MAP.md` no prompt do subagente. O índice
+  se atualiza sozinho (daemon); **não usar o code-review-graph neste projeto**.
+- Ao fechar cada Story: atualizar o mapa do **cartographer** (`docs/CODEBASE_MAP.md`) e o diagrama do
+  **archify** afetado (`docs/diagramas/`).
 
 ## Subagentes especialistas (globais, em `~/.claude/agents`)
 
@@ -66,15 +79,18 @@ A definir. Quando houver código, rodar o cartographer e manter o resumo aqui; d
 | Banco de dados | `postgres-pro`, `sql-pro`, `database-optimizer` |
 | Frontend | `frontend-developer`, `react-specialist`, `nextjs-developer` |
 | Testes | `test-automator`, `qa-expert` |
-| Revisão | `code-reviewer`, `architect-reviewer`, `security-auditor` |
+| LLM / prompt | `llm-architect` |
+| Segurança / SRE | `security-engineer`, `sre-engineer` |
+| Acessibilidade | `accessibility-tester` |
+| Revisão | `critical-adversarial-review` (skill), `code-reviewer`, `revisor-regras-smash` (projeto), `architect-reviewer`, `security-auditor` |
 | Infra / CI | `docker-expert`, `kubernetes-specialist`, `devops-engineer`, `deployment-engineer` |
 | Docs | `documentation-engineer`, `technical-writer`, `readme-generator` |
 | Bugs | `debugger` |
 
 ## Ferramentas
 
-- **code-review-graph** (MCP em `.mcp.json`, grafo próprio deste repositório): toda análise de código começa pelo
-  grafo; ler arquivos só onde ele aponta.
+- **CodeGraph** (MCP `codegraph` em `.mcp.json`, índice em `.codegraph/`): toda análise de código começa pelo
+  `codegraph_explore`; ler arquivos só onde ele não cobre.
 - **cartographer**: mapa em `docs/CODEBASE_MAP.md` (primeira indexação quando houver código).
 - **archify**: diagramas de arquitetura/sequência/ERD em `docs/diagramas/`.
 - **headroom**: compressão de saídas grandes (MCP global). **token-optimizer**: economia de contexto.

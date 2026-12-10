@@ -1,0 +1,99 @@
+# Design — Smash gift message suggestions (multi-tenant, AI-first)
+
+Data: 2026-12-10 · Status: **aprovado em 2026-12-10** (refinado pela revisão de arquitetura) · Fonte detalhada: [`docs/plano-teste-smash.md`](../../plano-teste-smash.md)
+
+## Objetivo
+
+Teste técnico Full Stack Developer AI-First da Smash: o usuário informa `occasion` + `relationship` e recebe
+2–3 mensagens curtas de presente geradas pelo **Gemini**, com **fallback seguro** quando o LLM falha. Acréscimos
+conscientes: multi-tenant compartilhado com Firebase, API stateless em réplicas, resiliência completa e feedback.
+
+## Arquitetura de escala (decisão registrada)
+
+| Pergunta | Decisão | Por quê |
+|---|---|---|
+| Uma instância ou réplicas? | **Escala horizontal**: 2 réplicas da API atrás do **Traefik** | Demonstrar stateless e tolerância a falha de uma réplica |
+| Stateless? | **Sim.** Sessão = session cookie assinado; cache, rate limit e cota no **Redis**; dados no **Firestore** | Qualquer réplica atende qualquer requisição |
+| Exceção ao stateless | Circuit breaker e bulkhead **por réplica** | Padrão de mercado; não coloca o Redis no caminho crítico do LLM |
+| Persistência | **Firestore** (emulador, projeto `demo-smash`), caminho `tenants/{tenantId}/...` | Stack da Smash; isolamento natural por caminho |
+| Cache | **Redis cache-aside**, TTL 1 h, chave com `tenantId` | Corta custo do Gemini; sem mistura entre tenants |
+| Contêineres | **Docker** multi-stage + **docker compose** | Avaliador roda tudo sem conta de nuvem |
+| Orquestração | **Sem Kubernetes e sem Terraform** | Fora do escopo de 4–6 h; produção descrita no README |
+
+## Componentes
+
+```text
+Navegador (acme.localhost:3000) → Next.js App Router (Route Handler = BFF, cookie httpOnly)
+  → Traefik → API Fastify ×2 (monólito modular, hexagonal por módulo)
+      → Firebase Auth (verifySessionCookie, claim tenantId)
+      → Firestore tenants/{tenantId}/{config, fallbackTemplates, suggestionRequests, feedback}
+      → Redis (cache, rate limit 60/min tenant + 10/min usuário, cota mensal)
+      → Gemini Flash via cockatiel: wrap(CountBreaker, bulkhead(10,20), retry(full jitter, Retry-After), timeout 4 s), prazo 10 s
+      → fallback do tenant (200 + source: "fallback")
+```
+
+Módulos: `tenancy`, `identity`, `suggestions` (inclui o fallback), `feedback`, `shared/kernel`, `shared/platform`. Fronteiras verificadas por
+**dependency-cruiser** no CI.
+
+### Backend: monólito modular (fora) + hexagonal por módulo (dentro)
+
+- Um deploy só (Fastify), dividido em módulos que se falam apenas pelo `index.ts`.
+- Cada módulo: `domain/` + `application/` (centro, com `ports/`) e `adapters/in` (HTTP) / `adapters/out`
+  (Gemini, Redis, Firestore, Firebase Auth). **Desvio do molde**: `adapters/in` = `interface`,
+  `adapters/out` = `infrastructure` — nomes do hexágono explícitos, mesma regra de dependência.
+- **LLM trocável**: o use case depende da porta `MessageGenerator`; Gemini é um adaptador. Trocar por GPT =
+  novo adaptador + `LLM_PROVIDER` no `main.ts`; resiliência, validação zod e teste de contrato não mudam.
+
+### Frontend: feature-based + Container/Presentational
+
+`app/` (rotas finas + Route Handlers do BFF) · `features/{auth,suggestions}` (hooks = container, components =
+apresentação, `api.ts`) · `shared/` (ui, api-client, config). Sem hexagonal no front.
+
+### Idioma
+
+Código, comentários, commits e **README em inglês**, tanto neste repositório quanto no fork da Smash.
+
+## Decisões do brainstorm
+
+Ver tabela completa na seção 2 do plano. Resumo: Fastify em container · BFF · falha do LLM = 200 + `source` ·
+resiliência com `cockatiel` (timeout 4 s, 2 retries, prazo 10 s, breaker 50%/20/mín. 10, bulkhead 10+20) +
+`Retry-After` próprio · rate limit tenant+usuário · cache 1 h · listas + "Other" (40 chars) · `locale` do usuário,
+tom do tenant · claim `tenantId` + subdomínio conferido · session cookie httpOnly · persiste config, templates,
+histórico com tokens e feedback · sem RBAC, sem tela de admin, sem Terraform · tenants `acme` e `globex`.
+
+## Contrato
+
+`POST /v1/suggestions`, `POST /v1/suggestions/{requestId}/feedback`, `POST /v1/auth/session`,
+`POST /v1/auth/logout`, `GET /health/live`, `GET /health/ready` — detalhes na seção 14 do plano.
+
+## Modo de trabalho
+
+Board Scrum (Epic > Story > Task) no GitHub Project; agente especialista por task movendo o card
+Todo → In Progress → Done; revisão por `critical-adversarial-review` + `code-reviewer` + `revisor-regras-smash`;
+gate `quality-gates`; contexto pelo **CodeGraph**; mapa pelo **cartographer**; diagramas pelo **archify**.
+Tudo descrito no README em "How we work".
+
+## Riscos
+
+- **Escopo maior que o pedido** (~10–12 h × 4–6 h): mitigado pela ordem de segurança (fases 1, 4, 5, 6, 9 primeiro).
+- **Admin SDK ignora Security Rules**: isolamento garantido em código (`TenantScopedRepository`) + testes + lint.
+- **Emuladores Firebase exigem Java**: rodam dentro de contêiner, o avaliador não instala Java.
+
+## Refinamentos da revisão de arquitetura (2026-12-10)
+
+Ajustes técnicos que não reabrem decisões do dono:
+
+| # | Ajuste |
+|---|---|
+| 1 | **Fluxo obrigatório desacoplado do Firebase**: fallback com templates padrão em código; rota `POST /v1/suggestions` testada com plugin de auth falso que injeta `TenantContext`; auth real pluga depois |
+| 2 | Imagem Docker do `web` só depois do app Next existir |
+| 3 | **Composition root** como task própria, com teste `inject()` ponta a ponta. `GEMINI_API_KEY` **opcional**: sem ela, `DisabledMessageGenerator` (erro permanente → fallback) |
+| 4 | `/health/ready` reflete só o processo (boot ok, não está em shutdown); estado de Firestore/Redis vai no corpo, sem derrubar réplica (senão Redis fora = todas as réplicas fora) |
+| 5 | cockatiel: `TimeoutStrategy.Cooperative` + `AbortSignal` repassado ao `@google/genai` (senão o bulkhead não limita a concorrência real); prazo total de 10 s **por fora** de tudo (conta fila do bulkhead) e o tempo restante chega ao ajuste de `Retry-After`; `handleWhen` do breaker exclui `BulkheadRejectedError`, SAFETY e erro de schema; 401/403 do Gemini contam como falha |
+| 6 | Timeout do BFF ≈ 15 s (maior que os 10 s da API) e do Traefik coerente, para o usuário ver o fallback e não erro |
+| 7 | Rate limit: por IP em `onRequest`; por tenant e por usuário em `preHandler`, depois da autenticação; `skipOnError: true` (fail-open) |
+| 8 | Módulos: `shared/kernel` (`TenantId`, `TenantContext`, erros, `Clock`, `IdGenerator`) e `shared/platform` (clientes Firestore/Redis; proibido para `domain`/`application`); `BrandVoice` só em `tenancy`; `fallback-catalog` vira a porta `FallbackProvider` dentro de `suggestions` (evita ciclo); resiliência dentro de `suggestions/adapters/out/gemini` |
+| 9 | Isolamento: lint barra `collection`, `doc`, `collectionGroup`, `getAll`, `runTransaction` fora do `TenantScopedRepository`; VO `TenantId` com `^[a-z0-9-]{1,40}$`; chave de cache inclui `promptVersion` e a versão da config do tenant; fallback não vai para o cache; feedback valida que o `requestId` é do próprio tenant |
+| 10 | Subdomínio chega à API por `X-Forwarded-Host` vindo do BFF (API não exposta publicamente); BFF confere `Origin` (os subdomínios de `localhost` são o mesmo *site*, `SameSite` não separa tenants); cookie host-only; `Secure` por ambiente |
+| 11 | Testes: `test:unit` (sem Java, roda em toda task) e `test:integration` (via `firebase emulators:exec` + Redis) |
+| 12 | Cota mensal conta **só chamadas reais ao LLM** (cache e fallback não consomem); perda da cota se o Redis reiniciar sem AOF fica documentada |

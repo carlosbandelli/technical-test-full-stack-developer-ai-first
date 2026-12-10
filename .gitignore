@@ -36,3 +36,6 @@ coverage/
 Thumbs.db
 .vscode/
 .idea/
+
+# CodeGraph (índice local)
+.codegraph/

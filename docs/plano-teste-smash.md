@@ -3,9 +3,7 @@
 Enunciado: https://github.com/smash-gift/fullstack-dev-test
 
 > **Para o Claude Code (leia primeiro):**
-> 1. Comece pelo **brainstorm** usando a seção **2 (Decisões em aberto)**: me faça
->    as perguntas, uma de cada vez, com a sua recomendação. **Não comece a codar
->    antes de eu fechar essas decisões.**
+> 1. O **brainstorm** foi feito em 2026-12-10: as decisões estão na seção **2**.
 > 2. A seção **1 (Decisões fixas)** já está decidida: não reabra sem me perguntar.
 > 3. Depois do brainstorm, atualize este plano com as minhas respostas e siga as
 >    fases da seção 11, **uma fase por vez**, usando o **agente especialista** indicado.
@@ -13,7 +11,7 @@ Enunciado: https://github.com/smash-gift/fullstack-dev-test
 >    **um commit por fase**. Não avance com teste quebrado.
 > 5. Código, comentários, README e commits em **inglês**.
 > 6. Segredos (chave do Gemini, senhas de seed, credenciais de nuvem) ficam
->    **só** em arquivos `.env` / `terraform.tfvars` (no `.gitignore`). Nunca em
+>    **só** em arquivos `.env` (no `.gitignore`). Nunca em
 >    código, log, teste, seed versionado ou README.
 
 ---
@@ -34,10 +32,10 @@ Enunciado: https://github.com/smash-gift/fullstack-dev-test
 | **Multi-tenant compartilhado** (mesmo banco, dados separados por tenant) | ➕ Nosso acréscimo |
 | **API stateless rodando em réplicas** | ➕ Nosso acréscimo |
 | **Resiliência completa** (backoff exponencial + jitter, circuit breaker, bulkhead) | ➕ Nosso acréscimo (o teste pede só o fallback) |
-| **Terraform** (infra como código para a nuvem, sem aplicar no teste) | ➕ Nosso acréscimo |
+| **Feedback 👍/👎** por sugestão, persistido por tenant | ➕ Nosso acréscimo (baixa prioridade) |
 
 ⚠️ **Escopo:** o teste estima 4–6 h. Com os acréscimos, a estimativa fica em
-**~11–13 h**. O risco é o avaliador ver exagero. Como mitigar: o fluxo
+**~10–12 h** (sem Terraform). O risco é o avaliador ver exagero. Como mitigar: o fluxo
 obrigatório funciona **primeiro**, o código continua fácil de ler e o README
 explica **por que** cada acréscimo existe (cenário real da Smash: várias
 empresas parceiras, cada uma com sua voz de marca e sua cota).
@@ -58,8 +56,8 @@ empresas parceiras, cada uma com sua voz de marca e sua cota).
 | Stateless | Nada que precise ser compartilhado fica na memória do processo; estado em **Firestore** e **Redis** (seção 6) |
 | Réplicas | `docker compose` com **2+ réplicas da API** atrás do **Traefik** |
 | Arquitetura do backend | **Monolito modular** + **DDD** + **SOLID** + **hexagonal por módulo** (seção 4) |
-| Resiliência | Timeout por tentativa + prazo total, retry com **backoff exponencial + full jitter**, **circuit breaker**, **bulkhead**, fallback (seção 8) |
-| Infra como código | **Terraform** em `infra/` para um ambiente real no Google Cloud; **não é aplicado no teste** (seção 9) |
+| Resiliência | Timeout por tentativa + prazo total, retry com **backoff exponencial + full jitter**, **circuit breaker**, **bulkhead**, fallback (seção 8), com **`cockatiel`** |
+| Infra como código | **Sem Terraform** (decisão 17): produção só descrita no README |
 | Validação | **zod** na entrada HTTP, saída do LLM e contrato do front |
 | Front | Next.js App Router + TS, UI / API client / estado separados |
 | Testes | Vitest, Testing Library, Playwright; Gemini sempre mockado; Firestore e Auth **nos emuladores**; Redis real (Docker/Testcontainers) |
@@ -82,28 +80,44 @@ tenant, para um tenant não consumir tudo (*noisy neighbor*).
 
 ---
 
-## 2. Decisões em aberto (fechar no brainstorm)
+## 2. Decisões do brainstorm (fechadas em 2026-12-10)
 
-| # | Pergunta | Opções | Recomendação |
-|---|---|---|---|
-| 1 | Framework do backend | Fastify em container / Cloud Functions | **Fastify em container** (controle das réplicas, testes com `inject()`); no Terraform, roda no **Cloud Run** |
-| 2 | Front → backend | Navegador direto / **Route Handler (BFF)** / Server Action | Route Handler |
-| 3 | Resposta quando o LLM falha | 200 + `source: "fallback"` / 503 | 200 + `source` |
-| 4 | Timeout / retry / circuit breaker | ver seção 8 | Valores da seção 8 |
-| 5 | Rate limit | por tenant, por usuário, por IP | 60/min por tenant + 10/min por usuário, no Redis |
-| 6 | Cache | TTL e "Regenerate" | Redis, TTL 1 h, Regenerate ignora o cache |
-| 7 | Entrada | listas / listas + texto livre | Listas + texto livre |
-| 8 | Parâmetros extras | `tone`, `locale` | `locale` sim; `tone` vem da config do tenant |
-| 9 | Como o tenant é identificado | só pelo claim / claim + subdomínio | **Claim `tenantId` no token** é a fonte da verdade; subdomínio só escolhe a tela de login, e se não bater com o claim → 403 |
-| 10 | Token no front | SDK do Firebase no navegador / **session cookie `httpOnly` via BFF** | Session cookie (`createSessionCookie` do Admin SDK), o JavaScript do navegador nunca guarda o token |
-| 11 | O que é persistido por tenant | config, templates, histórico, uso | Config (voz da marca, tom, idioma), templates de fallback, histórico de sugestões com tokens |
-| 12 | Load balancer | Nginx / Traefik / Caddy | Traefik |
-| 13 | Circuit breaker | por réplica / compartilhado | Por réplica |
-| 14 | Réplicas e tenants de demo | — | 2 réplicas; tenants `acme` e `globex` com vozes diferentes |
-| 15 | Limites de arquitetura no CI | dependency-cruiser / eslint-plugin-boundaries | dependency-cruiser |
-| 16 | Biblioteca de resiliência | nossa / `cockatiel` | **Nossa** (~150 linhas, testada com relógio falso) |
-| 17 | Escopo do Terraform | só Firebase/Firestore / + Cloud Run, Secret Manager, Artifact Registry | Completo, mas **só `fmt` + `validate` no CI** |
-| 18 | Tela de admin | nenhuma / mínima | Nenhuma (sem RBAC); config dos tenants via script de seed |
+| # | Pergunta | Decisão |
+|---|---|---|
+| 1 | Framework do backend | **Fastify em container** (réplicas no compose, testes com `inject()`) |
+| 2 | Front → backend | **Route Handler (BFF)** no Next.js |
+| 3 | Resposta quando o LLM falha | **200 + `source: "fallback"`** |
+| 4 | Timeout / retry / circuit breaker | **Valores da seção 8**, com **timeout de 4 s por tentativa** |
+| 5 | Rate limit | **60/min por tenant + 10/min por usuário**, no Redis |
+| 6 | Cache | **Redis, TTL 1 h**; Regenerate ignora e sobrescreve o cache |
+| 7 | Entrada | **Listas + "Other" com texto livre** (até 40 caracteres, delimitado como dado no prompt, nunca logado) |
+| 8 | Parâmetros extras | **`locale` escolhido pelo usuário**; `tone` vem da config do tenant |
+| 9 | Como o tenant é identificado | **Claim `tenantId`** é a fonte da verdade; subdomínio só escolhe a tela de login; diferente do claim → 403 |
+| 10 | Token no front | **Session cookie `httpOnly` via BFF** (`createSessionCookie`) |
+| 11 | O que é persistido por tenant | **Config, templates de fallback, histórico com tokens e feedback do usuário** (👍/👎 por sugestão — acréscimo, Story de baixa prioridade) |
+| 12 | Load balancer | **Traefik** |
+| 13 | Circuit breaker | **Por réplica** |
+| 14 | Réplicas e tenants de demo | **2 réplicas; `acme` (caloroso, en) e `globex` (formal, pt-BR)** |
+| 15 | Limites de arquitetura no CI | **dependency-cruiser** |
+| 16 | Biblioteca de resiliência | **`cockatiel`** (`timeout`, `retry` + `ExponentialBackoff` com `fullJitterGenerator`, `CountBreaker`, `bulkhead`, `wrap`) + ajuste próprio para `Retry-After` |
+| 17 | Terraform | **Sem Terraform.** Arquitetura de produção só descrita no README ("What I'd do next") |
+| 18 | Tela de admin | **Nenhuma**; config dos tenants via script de seed |
+| 19 | Repositório | Desenvolvimento **neste repositório** (board e histórico aqui); no fim, **fork** de `smash-gift/fullstack-dev-test`, branch `solution/fullstack-test`, PR lá (com autorização) |
+
+### Modelo de trabalho (Scrum + especialistas)
+
+- **Board** no GitHub Project: **Epic > Story > Task** (sub-issues + labels), colunas **Todo / In Progress / Done**.
+  O especialista move a sua task para In Progress ao começar e para Done depois de gate + revisão + commit;
+  Story e Epic acompanham a primeira e a última task.
+- **Código** escrito pelo agente especialista da seção 10, uma fase por vez, em TDD.
+- **Revisão** (como no sistema-teg), em paralelo e só leitura: `critical-adversarial-review` (principal),
+  `code-reviewer` e `revisor-regras-smash` (regras deste plano); `security-auditor` nas fases de auth/isolamento.
+  Achado confirmado volta ao especialista dono do arquivo. Depois, gate `quality-gates` (lint, typecheck, testes).
+- **Contexto**: **CodeGraph** (`codegraph_explore`, atualiza sozinho) no lugar do code-review-graph.
+  **cartographer** atualiza `docs/CODEBASE_MAP.md` ao fechar cada Story; **archify** gera os diagramas em
+  `docs/diagramas/` (arquitetura, hexágono por módulo, sequência de sugestão e de login, ERD do Firestore,
+  estados do breaker).
+- **README** ganha a seção **"How we work (AI-first workflow)"** descrevendo esse fluxo.
 
 ---
 
@@ -127,6 +141,11 @@ Traefik (load balancer)
 ---
 
 ## 4. Onde fica a arquitetura hexagonal
+
+> **Atualização (revisão de arquitetura, 2026-12-10):** `fallback-catalog` vira a porta `FallbackProvider` dentro
+> de `suggestions`; `shared` se divide em `shared/kernel` e `shared/platform`; health, rate limit, cockatiel e
+> isolamento foram refinados. Onde este plano divergir, vale a seção "Refinamentos" do
+> [design](superpowers/specs/2026-12-10-smash-gift-messages-design.md).
 
 ### A regra
 
@@ -183,7 +202,6 @@ Traefik (load balancer)
 │  ├─ firebase.json                # emuladores (Firestore, Auth) e portas
 │  ├─ firestore.rules              # nega tudo para o navegador
 │  └─ firestore.indexes.json
-├─ infra/terraform/                # seção 9
 ├─ docker-compose.yml
 └─ README.md
 ```
@@ -228,7 +246,7 @@ exportar ou apagar um tenant.
 
 ### Cuidados do Firestore
 
-- **Índices compostos** versionados em `firestore.indexes.json` (e no Terraform).
+- **Índices compostos** versionados em `firestore.indexes.json`.
 - **Cobrança por leitura**: histórico paginado; config do tenant com cache curto no Redis.
 - **Sem contador em documento único** (limite de escrita por documento): contadores no Redis.
 - Documento até 1 MiB: histórico em subcoleção, nunca array crescendo.
@@ -329,13 +347,16 @@ base = 200 ms, teto = 2 s, até 2 retries, prazo total 10 s
 ```
 
 - **Jitter** evita que todas as réplicas tentem de novo no mesmo instante (*thundering herd*).
-- Retry só em erro **transitório** (timeout, 429, 500, 503); respeita `Retry-After`; para no prazo total.
-- `random` e `sleep` injetados → testes determinísticos.
+- Timeout de **4 s por tentativa** (`timeout(4000, TimeoutStrategy.Aggressive)`); prazo total de 10 s num `timeout` externo.
+- Retry só em erro **transitório** (timeout, 429, 500, 503) com `ExponentialBackoff` + `fullJitterGenerator` do `cockatiel`.
+- **`Retry-After`** (ajuste próprio, ~20 linhas): se o 429 trouxer o header e a espera couber no prazo total, espera
+  esse tempo; se não couber, vai direto ao fallback.
+- Testes com **fake timers** do Vitest → determinísticos.
 
 ### Circuit breaker
 
 ```text
-FECHADO ──(≥ 50% falhas nas últimas 20, mín. 10 / ou 5 seguidas)──► ABERTO
+FECHADO ──(≥ 50% falhas nas últimas 20, mín. 10 — CountBreaker)──► ABERTO
 ABERTO ──(30 s)──► MEIO-ABERTO ──(1 chamada de teste ok)──► FECHADO
                                └─(falhou)──► ABERTO
 ```
@@ -345,7 +366,8 @@ ABERTO ──(30 s)──► MEIO-ABERTO ──(1 chamada de teste ok)──► 
 
 ### Bulkhead
 
-No máximo **10 chamadas simultâneas ao Gemini por réplica**, fila de 20, depois fallback.
+No máximo **10 chamadas simultâneas ao Gemini por réplica**, fila de 20, depois fallback (`bulkhead(10, 20)`).
+Composição: `wrap(breaker, bulkhead, retry, timeout)`.
 
 ### Ordem dos decorators
 
@@ -374,39 +396,11 @@ tentativa tem seu prazo).
 
 ---
 
-## 9. Terraform (infra como código)
+## 9. Terraform — fora do escopo (decisão 17)
 
-**Objetivo:** mostrar como o projeto iria para um ambiente real. **Não é
-aplicado no teste** (precisa de conta no Google Cloud e do plano pago
-Blaze); no CI roda só `terraform fmt -check` e `terraform validate`, que
-**não precisam de credenciais**.
-
-```text
-infra/terraform/
-├─ main.tf, variables.tf, outputs.tf, versions.tf (versões fixas dos providers)
-├─ modules/
-│  ├─ firebase/       # google_firebase_project, google_firestore_database,
-│  │                  # google_firestore_index (índices), regras do Firestore
-│  │                  # (google_firebaserules_ruleset + release), config do Auth
-│  ├─ api/            # Cloud Run: imagem, min/max instâncias (= réplicas),
-│  │                  # variáveis, conta de serviço com menor privilégio
-│  ├─ web/            # Cloud Run do Next.js
-│  ├─ secrets/        # Secret Manager para GEMINI_API_KEY
-│  ├─ registry/       # Artifact Registry para as imagens
-│  └─ redis/          # Memorystore (Redis gerenciado)
-└─ environments/staging.tfvars.example
-```
-
-| O que é Terraform | O que **não** é |
-|---|---|
-| Projeto, Firestore, índices, regras, Auth, Cloud Run, segredos, registry, Redis | O código (vai na imagem pelo Dockerfile), os dados (seed), o deploy da versão (pipeline) |
-
-- State remoto num bucket GCS (documentado; não criado no teste).
-- **O Terraform não participa da execução local.** Nenhum arquivo do
-  `docker-compose.yml`, `.env` local ou script de seed depende de `infra/`.
-  Quem roda com Docker nunca precisa abrir essa pasta.
-- `infra/terraform/README.md` próprio, com os passos da "Option B".
-- O README explica o fluxo: `terraform plan` → revisão → **aprovação manual (gate)** → `apply`.
+Não haverá Terraform. A arquitetura de produção (Cloud Run para API e web, Secret Manager para
+`GEMINI_API_KEY`, Memorystore, Artifact Registry, Firestore com índices e regras) fica descrita no README,
+em "What I'd do next".
 
 ---
 
@@ -425,12 +419,14 @@ importa, revisa e roda os testes. Dois agentes **nunca** editam os mesmos arquiv
 | Resiliência + Redis + HTTP | `backend-developer`, revisado por `sre-engineer` |
 | Autenticação e isolamento por tenant | `security-engineer` |
 | Docker multi-stage, Compose, Traefik, réplicas | `docker-expert` |
-| Terraform | `terraform-engineer` |
 | Testes do backend | `test-automator` |
 | Frontend | `nextjs-developer` (+ `react-specialist`) |
 | Testes do front + E2E | `test-automator` |
 | Acessibilidade e mobile | `accessibility-tester` |
 | CI (GitHub Actions) | `devops-engineer` |
+| Revisão de cada task | `critical-adversarial-review` + `code-reviewer` + `revisor-regras-smash` (+ `security-auditor` em auth/isolamento) |
+| Diagramas | archify (`docs/diagramas/`) |
+| Mapa do código | cartographer (`docs/CODEBASE_MAP.md`, ao fechar cada Story) |
 | Revisão final | `code-reviewer` + `security-auditor` |
 | README | `technical-writer` (menos "How I used AI") |
 
@@ -438,12 +434,12 @@ Se um agente não existir, usar `general-purpose` com o papel no prompt.
 
 ---
 
-## 11. Fases de execução (~11–13 h)
+## 11. Fases de execução (~10–12 h)
 
 | Fase | O que | Pronto quando |
 |---|---|---|
-| 0 | Brainstorm (seção 2) + atualizar o plano | 18 decisões fechadas |
-| 1 | Fork, branch `solution/fullstack-test`, monorepo, lint/typecheck/test, dependency-cruiser | Comandos rodam na raiz |
+| 0 | Brainstorm (seção 2) + atualizar o plano + design + board | Decisões fechadas ✅; board criado |
+| 1 | Monorepo neste repositório, lint/typecheck/test, dependency-cruiser | Comandos rodam na raiz |
 | 2 | Firebase: emuladores (`demo-smash`), regras, índices, seed com `acme` e `globex` | Emuladores sobem; seed cria tenants e usuários com claim |
 | 3 | Módulos `tenancy` e `identity` (session cookie, `TenantContext`, 401/403) | Testes verdes |
 | 4 | Domínio + aplicação de `suggestions` e `fallback-catalog` | Testes de domínio verdes |
@@ -453,13 +449,13 @@ Se um agente não existir, usar `general-purpose` com o papel no prompt.
 | 8 | Testes do backend (seção 12) | Verdes |
 | 9 | Frontend: login, tela principal | `acme` e `globex` funcionam ponta a ponta, inclusive em 375 px |
 | 10 | Testes do front + E2E | Verdes |
-| 11 | Terraform (`fmt` + `validate`) | Validado no CI |
+| 11 | Feedback 👍/👎 (API + Firestore + UI) — baixa prioridade | Feedback gravado em `tenants/{tenantId}/feedback` |
 | 12 | CI + revisão final | CI verde, nada crítico |
-| 13 | README + PR | README seguido do zero funciona; PR aberto |
+| 13 | README + diagramas archify + fork `smash-gift/fullstack-dev-test` (branch `solution/fullstack-test`) + PR | README seguido do zero funciona; PR aberto (com autorização) |
 
 **Ordem de segurança:** se o tempo apertar, as fases 1, 4, 5, 6 (sem Redis) e
 9 (sem login) já entregam tudo o que o teste **exige**. Firebase, réplicas e
-Terraform vêm em seguida.
+feedback vêm em seguida.
 
 ---
 
@@ -496,35 +492,22 @@ Terraform vêm em seguida.
 ## 13. Roteiro do README (em inglês)
 
 1. Overview (print ou GIF com os dois tenants).
-2. How to run — **duas formas, independentes uma da outra**, deixando claro
-   que a forma local **não precisa** de Terraform nem de conta:
-
-   **Option A — Run locally with Docker (recommended for reviewers)**
-   - Pré-requisitos: Node 20+, Java (para os emuladores), Docker, chave do
-     Gemini. **Nenhuma conta Firebase ou Google Cloud.**
+2. How to run (local com Docker; **nenhuma conta Firebase ou Google Cloud**)
+   - Pré-requisitos: Node 20+, Docker, chave do Gemini (opcional: sem ela, tudo vira fallback).
    - Passos: copiar `.env.example` → `docker compose up` → seed → abrir
      `acme.localhost:3000` / `globex.localhost:3000` com os usuários de demo.
    - Rodar sem chave do Gemini para ver o fallback; `npm test`, `npm run test:e2e`.
-
-   **Option B — Deploy to Google Cloud with Terraform (optional)**
-   - Pré-requisitos: conta no Google Cloud com plano **Blaze**, `gcloud`
-     autenticado, Terraform, bucket para o state remoto.
-   - Passos: copiar `staging.tfvars.example` → `terraform init` →
-     `terraform plan` → revisão e **aprovação manual (gate)** → `terraform apply`
-     → publicar as imagens no Artifact Registry → acessar a URL do Cloud Run.
-   - Aviso: cria recursos **pagos**; incluir `terraform destroy` para remover.
-   - Sem conta, só `terraform fmt`, `init` e `validate` funcionam (é o que o CI roda).
-3. Architecture: diagrama Mermaid (seção 3), monolito modular, hexagonal por módulo, DDD e SOLID com o porquê.
+3. Architecture: diagramas do archify (`docs/diagramas/`) + Mermaid (seção 3), monolito modular, hexagonal por módulo, DDD e SOLID com o porquê.
 4. Multi-tenancy: caminho por tenant, isolamento no código (Admin SDK ignora regras), comparação com schema/banco por tenant.
 5. Stateless & scaling: o que foi para o Redis, réplicas, health, shutdown.
 6. Authentication & **why not RBAC** (seção 7).
-7. Resilience: fórmula do backoff com full jitter, breaker, bulkhead, ordem dos decorators, o que acontece quando cada dependência cai.
-8. Infrastructure as Code: o que o Terraform cria, por que não foi aplicado, fluxo plan → gate → apply.
+7. Resilience: `cockatiel` (por que biblioteca e não código próprio), fórmula do backoff com full jitter, `Retry-After`, breaker, bulkhead, ordem dos decorators, o que acontece quando cada dependência cai.
+8. **How we work (AI-first workflow)**: board Scrum (Epic > Story > Task), agente especialista por task, três revisores (`critical-adversarial-review`, `code-reviewer`, revisor de regras), gates de qualidade, CodeGraph, cartographer e archify.
 9. API contract.
 10. Decisions & trade-offs: BFF, falha do LLM e resposta escolhida, Firestore × Postgres, prompt injection, **escopo maior que o pedido e por quê**.
 11. Cost & caching: cache por tenant, cota, tokens no histórico (custo por tenant), modelo Flash, `maxOutputTokens`, context caching do Gemini, cobrança por leitura do Firestore.
 12. Testing.
-13. What I'd do next: aplicar o Terraform, RBAC com claim `role`, OpenTelemetry, avaliação de qualidade das mensagens.
+13. What I'd do next: deploy no Google Cloud (Cloud Run, Secret Manager, Memorystore, Terraform), RBAC com claim `role`, OpenTelemetry, avaliação de qualidade das mensagens.
 14. **How I used AI** — escrito por você.
 
 ---
@@ -561,7 +544,8 @@ Resposta **200**:
 | 503 `AUTH_UNAVAILABLE` | Firebase Auth fora |
 | — | Falha do **Gemini** vira **fallback** (decisão 3) |
 
-Outros: `POST /v1/auth/session` (troca ID token por session cookie), `POST /v1/auth/logout`,
+Outros: `POST /v1/suggestions/{requestId}/feedback` (`{ "suggestionId": "1", "rating": "up" | "down" }`, 204;
+grava em `tenants/{tenantId}/feedback`), `POST /v1/auth/session` (troca ID token por session cookie), `POST /v1/auth/logout`,
 `GET /health/live`, `GET /health/ready`.
 
 Formato de erro: `{ "requestId", "error": { "code", "message" } }`.
@@ -589,11 +573,11 @@ tenant com Admin SDK, as réplicas e os decorators de resiliência.
 - [ ] 2 réplicas atendendo; derrubar uma não quebra
 - [ ] Rate limit, cota e sessão funcionam com as 2 réplicas
 - [ ] Backoff com jitter e circuit breaker testados com relógio falso
-- [ ] Terraform passa em `fmt` e `validate`
+- [ ] Feedback 👍/👎 gravado por tenant (se a fase 11 couber)
 - [ ] Nenhum segredo no código, histórico do Git, log ou bundle do front
 - [ ] Limites entre módulos verificados no CI
 - [ ] Mobile ok (375 px)
 - [ ] `lint`, `typecheck`, `test` e CI verdes
 - [ ] README seguido do zero funciona, **sem conta Firebase**
-- [ ] README separa "Option A — local com Docker" e "Option B — nuvem com Terraform"; a A não depende de nada da B
+- [ ] README tem "How we work" e os diagramas do archify
 - [ ] "How I used AI" escrito por você
