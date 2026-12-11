@@ -29,6 +29,7 @@ the Gemini SDK; `app.ts`, `main.ts` and `scripts/` are composition roots.
 | `suggestions/adapters/in/http` | adapter in | `suggestions-routes.ts`, `suggestions-request.ts` | `POST /v1/suggestions` (zod shape, VO rules, 16 KiB limit, envelope errors, 429 `Retry-After`); not wired in `buildApp` yet (6.6) |
 | `suggestions/adapters/out/default-fallback` | adapter out | `default-fallback-provider.ts`, `fallback-catalog.ts`, `templates.*.ts` | Code-default templates (occasion × locale), validated at startup |
 | `suggestions/adapters/out/firestore` | adapter out | `tenant-fallback-provider.ts`, `firestore-template-store.ts`, `fallback-template-id.ts` | Tenant templates first (by deterministic id), code defaults second; never rejects (1 s deadline) |
+| `suggestions/adapters/out/llm` | adapter out | `prompt-builder.ts` | Provider-neutral, pure prompt builder: fixed system instruction + one `<request_data>` JSON block for untrusted values (brackets, separators, invisible chars escaped), `PROMPT_VERSION` pinned by per-locale fingerprints, `RESPONSE_LIMITS` from domain constants. `adapters/out/gemini/` (5.2) owns the SDK call and resilience |
 
 ## Scripts
 

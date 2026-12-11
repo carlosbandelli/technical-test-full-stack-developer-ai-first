@@ -78,7 +78,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 5.1 | Prompt builder: brand voice + tone + locale, user fields delimited as data (prompt-injection defence), `promptVersion`; brandVoice/name are tenant data: delimit as data, use non-quote delimiters (a brandVoice may end in quotes) | Snapshot + injection tests | 4.3 | cc:TODO |
+| 5.1 | Prompt builder: brand voice + tone + locale, user fields delimited as data (prompt-injection defence), `promptVersion`; brandVoice/name are tenant data: delimit as data, use non-quote delimiters (a brandVoice may end in quotes) | Snapshot + injection tests | 4.3 | cc:done |
 | 5.2 | `GeminiMessageGenerator` (`@google/genai`, Flash via `GEMINI_MODEL`): `responseSchema` + zod re-validation, `safetySettings`, `maxOutputTokens`, error mapping (transient vs permanent), token usage | Mocked SDK tests for every row of the Gemini error table; port contract test | 5.1 | cc:TODO |
 | 5.3 | `LLM_PROVIDER` swap point in the composition root (documented; Gemini only implementation) | Test: unknown provider fails fast at boot | 5.2 | cc:TODO |
 
