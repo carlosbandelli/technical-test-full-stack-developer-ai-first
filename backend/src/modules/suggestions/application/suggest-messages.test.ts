@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GENERATION_FAILURE_REASONS } from './ports/message-generator.js';
 import { TenantId } from '../../shared/kernel/index.js';
 import { Locale, Occasion, Relationship } from '../domain/index.js';
@@ -18,6 +18,7 @@ import {
   FakeQuota,
   LLM_SET,
   RecordingEvents,
+  SequentialIdGenerator,
   flushAsync,
   makeInput,
 } from './testing/fakes.js';
@@ -52,6 +53,11 @@ beforeEach(() => {
     clock,
     ids: new FakeIdGenerator('req-42'),
   });
+});
+
+// A test that fails while the generator is held must not leave the rest of the suite hanging.
+afterEach(() => {
+  generator.release();
 });
 
 const texts = (r: { suggestions: readonly { text: string }[] }) => r.suggestions.map((s) => s.text);
@@ -374,5 +380,175 @@ describe('cache key', () => {
     unwrap(await useCase.execute(base));
     expect(cache.gets.map((k) => FakeCache.keyOf(k))).toEqual([keyOf()]);
     expect(cache.sets.map((e) => FakeCache.keyOf(e.key))).toEqual([keyOf()]);
+  });
+});
+
+describe('single-flight (per replica)', () => {
+  const N = 5;
+  // Rebuilt with sequential ids: the default fake returns one id for every request.
+  beforeEach(() => {
+    useCase = new SuggestMessages({
+      generator,
+      cache,
+      quota,
+      history,
+      fallback,
+      defaultFallback,
+      events,
+      clock,
+      ids: new SequentialIdGenerator(),
+    });
+  });
+
+  const burst = (n: number, input = makeInput()) =>
+    Array.from({ length: n }, () => useCase.execute(input));
+
+  it('shares one generation among concurrent identical misses', async () => {
+    generator.hold();
+    const pending = burst(N);
+    await flushAsync();
+    generator.release();
+    const results = (await Promise.all(pending)).map((r) => unwrap(r));
+
+    expect(generator.calls).toHaveLength(1);
+    expect(quota.calls).toBe(1);
+    expect(cache.sets).toHaveLength(1);
+    for (const r of results) expect(texts(r)).toEqual(['LLM one', 'LLM two', 'LLM three']);
+    expect(new Set(results.map((r) => r.requestId)).size).toBe(N);
+    expect(results.filter((r) => r.source === 'llm')).toHaveLength(1);
+    expect(results.filter((r) => r.source === 'cache')).toHaveLength(N - 1);
+
+    await flushAsync();
+    expect(history.saved).toHaveLength(N);
+    const byId = new Map(history.saved.map((h) => [h.requestId, h]));
+    for (const r of results) {
+      const h = byId.get(r.requestId);
+      expect(h?.source).toBe(r.source);
+      if (r.source === 'llm') expect(h?.inputTokens).toBeGreaterThan(0);
+      else expect(h).toMatchObject({ inputTokens: 0, outputTokens: 0 });
+    }
+  });
+
+  it('answers "fallback" to everyone when the leader falls back, with net quota 0', async () => {
+    generator.failWith('timeout');
+    generator.hold();
+    const pending = burst(N);
+    await flushAsync();
+    generator.release();
+    const results = (await Promise.all(pending)).map((r) => unwrap(r));
+
+    expect(results.every((r) => r.source === 'fallback')).toBe(true);
+    // Per response, not per flight: every answer served as fallback is counted.
+    expect(events.fallbacks).toEqual(Array<string>(N).fill('timeout'));
+    expect(generator.calls).toHaveLength(1);
+    expect(fallback.calls).toHaveLength(1);
+    expect(quota.net).toBe(0);
+    expect(cache.sets).toHaveLength(0);
+  });
+
+  it('runs different keys in parallel', async () => {
+    generator.hold();
+    const a = useCase.execute(makeInput());
+    const b = useCase.execute(
+      makeInput({ occasion: unwrap(Occasion.create({ kind: 'anniversary' })) }),
+    );
+    await flushAsync();
+    expect(generator.calls).toHaveLength(2);
+    expect(quota.calls).toBe(2);
+    generator.release();
+    expect(unwrap(await a).source).toBe('llm');
+    expect(unwrap(await b).source).toBe('llm');
+  });
+
+  it('does not merge requests that differ only in an "other" label', async () => {
+    generator.hold();
+    const mk = (label: string) =>
+      makeInput({ occasion: unwrap(Occasion.create({ kind: 'other', label })) });
+    const pending = [useCase.execute(mk('Retirement')), useCase.execute(mk('Graduation'))];
+    await flushAsync();
+    expect(generator.calls).toHaveLength(2);
+    generator.release();
+    const results = (await Promise.all(pending)).map((r) => unwrap(r));
+    expect(results.map((r) => r.source)).toEqual(['llm', 'llm']);
+  });
+
+  it('shares a cache hit of the leader: followers answer "cache" with no model call', async () => {
+    cache.store.set(FakeCache.keyOf(toCacheKey(makeInput(), generator.promptVersion)), CACHED_SET);
+    const results = (await Promise.all(burst(N))).map((r) => unwrap(r));
+    expect(results.every((r) => r.source === 'cache')).toBe(true);
+    for (const r of results) expect(texts(r)).toEqual(['Cached one', 'Cached two']);
+    expect(generator.calls).toHaveLength(0);
+    expect(quota.calls).toBe(0);
+  });
+
+  it('generates again for the next request after the flight settled', async () => {
+    unwrap(await useCase.execute(makeInput()));
+    cache.store.clear(); // simulate expiry: the only thing that could stop a new generation
+    unwrap(await useCase.execute(makeInput()));
+    expect(generator.calls).toHaveLength(2);
+    expect(quota.calls).toBe(2);
+  });
+
+  it('generates again after a settled fallback flight', async () => {
+    generator.failWith('timeout');
+    unwrap(await useCase.execute(makeInput()));
+    unwrap(await useCase.execute(makeInput()));
+    expect(generator.calls).toHaveLength(2);
+  });
+
+  it('keeps regenerate out of single-flight: it neither leads nor follows', async () => {
+    generator.hold();
+    const leader = useCase.execute(makeInput());
+    const regen = useCase.execute(makeInput({ regenerate: true }));
+    await flushAsync();
+    expect(generator.calls).toHaveLength(2);
+    expect(quota.calls).toBe(2);
+    generator.release();
+    expect(unwrap(await leader).source).toBe('llm');
+    expect(unwrap(await regen).source).toBe('llm');
+  });
+
+  it('does not let a regenerate request lead a flight that others follow', async () => {
+    generator.hold();
+    const regen = useCase.execute(makeInput({ regenerate: true }));
+    const normal = useCase.execute(makeInput());
+    await flushAsync();
+    expect(generator.calls).toHaveLength(2);
+    generator.release();
+    await Promise.all([regen, normal]);
+  });
+
+  it('gives followers QUOTA_EXCEEDED without extra quota calls when the leader is denied', async () => {
+    quota.decision = { allowed: false, retryAfterSeconds: 60 };
+    const results = await Promise.all(burst(N));
+    for (const r of results) {
+      expect(unwrapErr(r)).toEqual({ code: 'QUOTA_EXCEEDED', retryAfterSeconds: 60 });
+    }
+    expect(quota.calls).toBe(1);
+    expect(events.quotaExceededCount).toBe(N);
+    expect(generator.calls).toHaveLength(0);
+    expect(history.saved).toHaveLength(0);
+  });
+
+  it('removes the entry even if the leader rejects, and followers run their own path', async () => {
+    defaultFallback.throwWith = new Error('catalog drift');
+    fallback.throwWith = new Error('boom');
+    generator.failWith('timeout');
+    const results = await Promise.allSettled(burst(3));
+    expect(results.every((r) => r.status === 'rejected')).toBe(true);
+
+    // Heal everything, then prove the key is not wedged: two concurrent identical requests must
+    // share ONE new generation. A stuck rejected entry would make both followers run their own
+    // path (2 calls, or 0 if it were served from the stuck promise).
+    defaultFallback.throwWith = undefined;
+    fallback.throwWith = undefined;
+    generator.failWith('timeout');
+    const before = generator.calls.length;
+    generator.hold();
+    const pending = burst(2);
+    await flushAsync();
+    generator.release();
+    await Promise.all(pending);
+    expect(generator.calls.length - before).toBe(1);
   });
 });

@@ -5,6 +5,7 @@ import type { FallbackProvider } from './ports/fallback-provider.js';
 import type {
   GeneratedMessages,
   GenerationFailure,
+  GenerationFailureReason,
   MessageGenerator,
 } from './ports/message-generator.js';
 import type { SuggestionCache, SuggestionCacheKey } from './ports/suggestion-cache.js';
@@ -43,12 +44,40 @@ interface Served {
   readonly messages: SuggestionSet;
   readonly inputTokens: number;
   readonly outputTokens: number;
+  // Only on source 'fallback': followers re-emit the event with the leader's reason.
+  readonly fallbackReason?: GenerationFailureReason;
+}
+
+type LabelledKind = SuggestionCacheKey['occasion'];
+
+// Every field of the key must take part in the flight id, or two different requests would merge
+// into one generation. `satisfies Record<keyof ...>` makes that a compile error: adding a field to
+// SuggestionCacheKey fails typecheck here until it is listed. JSON.stringify of an array (not a
+// joined string) cannot collide on delimiters. Holds user text ("other" labels): only a map key,
+// never logged.
+function toFlightId(key: SuggestionCacheKey): string {
+  const labelled = (k: LabelledKind) =>
+    ({ kind: k.kind, label: k.label ?? null }) satisfies Record<keyof LabelledKind, unknown>;
+  const fields = {
+    tenantId: key.tenantId,
+    promptVersion: key.promptVersion,
+    configVersion: key.configVersion,
+    occasion: labelled(key.occasion),
+    relationship: labelled(key.relationship),
+    locale: key.locale,
+  } satisfies Record<keyof SuggestionCacheKey, unknown>;
+  // Object literal order is fixed here, so the output order is stable.
+  return JSON.stringify(Object.values(fields));
 }
 
 // Order: cache -> quota -> model -> fallback. Redis (cache, quota) and Firestore (history) are
 // optional accelerators/bookkeeping, so their failures never block an answer: the user always gets
 // suggestions, at worst the code-default fallback.
 export class SuggestMessages {
+  // One map per use case instance, i.e. per replica (stateless service, design #16a). Entries live
+  // only while their flight is pending, so size is bounded by concurrent distinct keys.
+  private readonly flights = new Map<string, Promise<Result<Served, QuotaExceeded>>>();
+
   constructor(private readonly deps: SuggestMessagesDeps) {}
 
   async execute(
@@ -59,19 +88,13 @@ export class SuggestMessages {
     const requestId = ids.next();
     const key = toCacheKey(input, generator.promptVersion);
 
-    let served: Served | undefined;
-    if (!input.regenerate) {
-      const cached = await this.readCache(key);
-      if (cached !== undefined) {
-        served = { source: 'cache', messages: cached, inputTokens: 0, outputTokens: 0 };
-      }
-    }
-
-    if (served === undefined) {
-      const quota = await this.consumeQuota(input);
-      if (!quota.ok) return quota;
-      served = await this.generateOrFallback(input, key, quota.value.consumed);
-    }
+    // regenerate is an explicit request for new text: it must not share (or feed) another
+    // request's generation, so it skips single-flight entirely.
+    const outcome = input.regenerate
+      ? await this.serve(input, key)
+      : await this.singleFlight(input, key);
+    if (!outcome.ok) return outcome;
+    const served = outcome.value;
 
     // Wall-clock latency (not monotonic): accepted for now, see the Clock port.
     const endedAt = clock.now();
@@ -96,6 +119,85 @@ export class SuggestMessages {
       }),
     );
     return ok(toOutput(requestId, input.tenant.id.value, served.source, served.messages));
+  }
+
+  // Cache lookup, quota, generation/fallback and cache write: the whole path a request takes.
+  private async serve(
+    input: SuggestMessagesInput,
+    key: SuggestionCacheKey,
+  ): Promise<Result<Served, QuotaExceeded>> {
+    if (!input.regenerate) {
+      const cached = await this.readCache(key);
+      if (cached !== undefined) {
+        return ok({ source: 'cache', messages: cached, inputTokens: 0, outputTokens: 0 });
+      }
+    }
+    const quota = await this.consumeQuota(input);
+    if (!quota.ok) return quota;
+    return ok(await this.generateOrFallback(input, key, quota.value.consumed));
+  }
+
+  // Single-flight (design #16a): the first request for a key leads and runs `serve`; identical
+  // requests that arrive while it is in flight await its result instead of each paying for a model
+  // call. The join happens synchronously (no await before the map lookup), so a burst cannot
+  // slip past the check. A `regenerate` running at the same time on the same key is outside the
+  // flight and writes the cache last-writer-wins; accepted (#16a). This is the spot where task 6.7 wraps the leader's work in a
+  // cross-replica `GenerationLock`: the map only dedups inside one process.
+  private async singleFlight(
+    input: SuggestMessagesInput,
+    key: SuggestionCacheKey,
+  ): Promise<Result<Served, QuotaExceeded>> {
+    const flightId = toFlightId(key);
+    const inFlight = this.flights.get(flightId);
+    if (inFlight !== undefined) return this.follow(input, key, inFlight);
+
+    const flight = this.serve(input, key);
+    this.flights.set(flightId, flight);
+    try {
+      return await flight;
+    } finally {
+      // Always removed, even on rejection, so the map cannot grow or wedge a key. The identity
+      // check is defensive: only the leader deletes and nothing replaces an entry while pending,
+      // but it guarantees we never drop a newer flight's entry.
+      if (this.flights.get(flightId) === flight) this.flights.delete(flightId);
+    }
+  }
+
+  private async follow(
+    input: SuggestMessagesInput,
+    key: SuggestionCacheKey,
+    flight: Promise<Result<Served, QuotaExceeded>>,
+  ): Promise<Result<Served, QuotaExceeded>> {
+    let led: Result<Served, QuotaExceeded>;
+    try {
+      led = await flight;
+    } catch {
+      // The leader blew up (not expected: `serve` only rejects if even the code-default fallback
+      // does). Do not inherit its crash: run our own path, which fails or succeeds on its own.
+      // A burst of followers therefore becomes independent `serve` calls and loses dedup. That is
+      // accepted on purpose: it only happens when even the code-default fallback throws, a bug
+      // state where serving each request on its own beats sharing one crash.
+      return this.serve(input, key);
+    }
+    // Events are counted per response served (not per flight), so followers emit the same event
+    // the leader did. Same tenant and instant, so a leader denied by the quota means the quota
+    // really is exhausted: followers share the 429 rather than each re-asking Redis.
+    if (!led.ok) {
+      this.deps.events.quotaExceeded();
+      return led;
+    }
+    if (led.value.source === 'fallback' && led.value.fallbackReason !== undefined) {
+      this.deps.events.fallbackServed(led.value.fallbackReason);
+    }
+    // Followers consumed no quota and no tokens. Cache or model output is "cache" for them, the
+    // same way a later request would have seen it; fallback stays "fallback" (it is never cached).
+    return ok({
+      source: led.value.source === 'fallback' ? 'fallback' : 'cache',
+      messages: led.value.messages,
+      inputTokens: 0,
+      outputTokens: 0,
+      ...(led.value.fallbackReason !== undefined && { fallbackReason: led.value.fallbackReason }),
+    });
   }
 
   private async readCache(key: SuggestionCacheKey): Promise<SuggestionSet | undefined> {
@@ -168,6 +270,7 @@ export class SuggestMessages {
     return {
       source: 'fallback',
       messages,
+      fallbackReason: reason,
       // The provider may have billed tokens before failing; keep them for cost accounting.
       inputTokens: usage?.inputTokens ?? 0,
       outputTokens: usage?.outputTokens ?? 0,

@@ -46,6 +46,7 @@ export interface MessageGenerator {
   // Part of the cache key: changing the prompt must not serve answers produced by the old one.
   // Owned by the prompt builder, exposed here so the use case does not depend on it.
   readonly promptVersion: string;
+  // Implementations must enforce their own deadline: single-flight followers wait as long as the leader.
   // Expected failures come back as Err; a rejection is treated by the use case as 'unexpected'.
   generate(request: GenerationRequest): Promise<Result<GeneratedMessages, GenerationFailure>>;
 }

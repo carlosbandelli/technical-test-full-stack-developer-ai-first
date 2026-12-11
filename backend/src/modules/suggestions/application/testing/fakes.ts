@@ -71,6 +71,15 @@ export class FakeIdGenerator implements IdGenerator {
   }
 }
 
+// Hands out req-1, req-2...: single-flight tests need distinct ids per concurrent request.
+export class SequentialIdGenerator implements IdGenerator {
+  private n = 0;
+  next(): string {
+    this.n += 1;
+    return `req-${String(this.n)}`;
+  }
+}
+
 export class FakeGenerator implements MessageGenerator {
   promptVersion = 'v1';
   readonly calls: GenerationRequest[] = [];
@@ -81,12 +90,28 @@ export class FakeGenerator implements MessageGenerator {
   throwWith: Error | undefined;
   // Lets a test simulate model latency by moving the fake clock during the call.
   onCall: (() => void) | undefined;
+  // Deferred-promise control (no timers): while set, every call stays pending until `release()`.
+  private gate: Promise<void> | undefined;
+  private openGate: (() => void) | undefined;
 
-  generate(request: GenerationRequest): Promise<Result<GeneratedMessages, GenerationFailure>> {
+  hold(): void {
+    this.gate = new Promise<void>((resolve) => {
+      this.openGate = resolve;
+    });
+  }
+
+  release(): void {
+    this.openGate?.();
+    this.gate = undefined;
+    this.openGate = undefined;
+  }
+
+  async generate(request: GenerationRequest): Promise<Result<GeneratedMessages, GenerationFailure>> {
     this.calls.push(request);
     this.onCall?.();
-    if (this.throwWith !== undefined) return Promise.reject(this.throwWith);
-    return Promise.resolve(this.result);
+    if (this.gate !== undefined) await this.gate;
+    if (this.throwWith !== undefined) throw this.throwWith;
+    return this.result;
   }
 
   failWith(reason: GenerationFailureReason, usage?: TokenUsage): void {
