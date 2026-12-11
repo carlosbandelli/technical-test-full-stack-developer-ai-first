@@ -347,7 +347,7 @@ base = 200 ms, teto = 2 s, até 2 retries, prazo total 10 s
 ```
 
 - **Jitter** evita que todas as réplicas tentem de novo no mesmo instante (*thundering herd*).
-- Timeout de **4 s por tentativa** (`timeout(4000, TimeoutStrategy.Aggressive)`); prazo total de 10 s num `timeout` externo.
+- Timeout de **4 s por tentativa** (`timeout(4000, TimeoutStrategy.Cooperative)` repassando o `AbortSignal` ao SDK); prazo total de 10 s num `timeout` externo.
 - Retry só em erro **transitório** (timeout, 429, 500, 503) com `ExponentialBackoff` + `fullJitterGenerator` do `cockatiel`.
 - **`Retry-After`** (ajuste próprio, ~20 linhas): se o 429 trouxer o header e a espera couber no prazo total, espera
   esse tempo; se não couber, vai direto ao fallback.
@@ -356,7 +356,7 @@ base = 200 ms, teto = 2 s, até 2 retries, prazo total 10 s
 ### Circuit breaker
 
 ```text
-FECHADO ──(≥ 50% falhas nas últimas 20, mín. 10 — CountBreaker)──► ABERTO
+FECHADO ──(> 50% falhas nas últimas 20, mín. 10 — CountBreaker)──► ABERTO
 ABERTO ──(30 s)──► MEIO-ABERTO ──(1 chamada de teste ok)──► FECHADO
                                └─(falhou)──► ABERTO
 ```
@@ -367,17 +367,19 @@ ABERTO ──(30 s)──► MEIO-ABERTO ──(1 chamada de teste ok)──► 
 ### Bulkhead
 
 No máximo **10 chamadas simultâneas ao Gemini por réplica**, fila de 20, depois fallback (`bulkhead(10, 20)`).
-Composição: `wrap(breaker, bulkhead, retry, timeout)`.
+Composição: prazo total → bulkhead → breaker → retry → timeout (ver "Ordem dos decorators").
 
 ### Ordem dos decorators
 
 ```text
-SuggestMessages ─► CircuitBreaker ─► Bulkhead ─► Retrying ─► Timeout ─► GeminiMessageGenerator
+SuggestMessages ─► Prazo 10 s ─► Bulkhead ─► CircuitBreaker ─► Retry ─► Timeout 4 s ─► GeminiMessageGenerator
 ```
 
-Breaker por fora (aberto = nem tenta); retry por dentro do breaker (a operação
-inteira conta como 1 sucesso ou 1 falha); timeout por dentro do retry (cada
-tentativa tem seu prazo).
+Bulkhead por fora do breaker: fila cheia nunca vira amostra do breaker (sobrecarga local não é falha do
+Gemini), e com o circuito aberto a chamada falha rápido e devolve a vaga. O breaker fica por fora do retry:
+a operação inteira conta como 1 sucesso ou 1 falha. O timeout fica por dentro do retry (cada tentativa tem seu
+prazo, Cooperative, com `AbortSignal`). O prazo total de 10 s é o mais externo: fila do bulkhead e esperas do
+backoff contam contra ele. Abort do chamador não é amostra do breaker. Decisão registrada no design (#21).
 
 ### Quando cai uma dependência
 

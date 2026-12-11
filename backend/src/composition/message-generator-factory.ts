@@ -5,11 +5,23 @@ import type {
   GeminiLogger,
   GeminiModels,
 } from '../modules/suggestions/adapters/out/gemini/gemini-message-generator.js';
+import {
+  RESILIENCE_DEFAULTS,
+  attemptBackstopMs,
+  ResilientMessageGenerator,
+} from '../modules/suggestions/adapters/out/gemini/resilient-message-generator.js';
+import type { ResilienceConfig } from '../modules/suggestions/adapters/out/gemini/resilient-message-generator.js';
 import { DisabledMessageGenerator } from '../modules/suggestions/adapters/out/llm/disabled-message-generator.js';
 import type { AppConfig } from '../modules/shared/platform/config.js';
 
 export interface MessageGeneratorDeps {
   readonly logger: GeminiLogger;
+  // Tagged on the circuit_state log: the breaker is per replica, so the state is only meaningful
+  // with the replica it belongs to.
+  readonly replicaId: string;
+  // Overrides of the resilience numbers (deadline, retries, breaker, bulkhead); defaults are
+  // RESILIENCE_DEFAULTS. No env vars: tuning is a code/composition decision.
+  readonly resilience?: Partial<ResilienceConfig>;
   /** Test seam: lets tests avoid building a real SDK client. */
   readonly createModels?: (apiKey: string) => GeminiModels;
 }
@@ -52,10 +64,23 @@ export function createMessageGenerator(
         deps.logger.warn('LLM disabled: no GEMINI_API_KEY; every request is served from fallback');
         return new DisabledMessageGenerator();
       }
-      return new GeminiMessageGenerator({
+      const gemini = new GeminiMessageGenerator({
         models: (deps.createModels ?? createGeminiModels)(config.GEMINI_API_KEY),
         model: config.GEMINI_MODEL,
         logger: deps.logger,
+        // Backstop above cockatiel's 4 s per-attempt timeout, which owns the deadline.
+        timeoutMs: attemptBackstopMs(
+          deps.resilience?.attemptTimeoutMs ?? RESILIENCE_DEFAULTS.attemptTimeoutMs,
+        ),
+      });
+      // Called once per process (breaker and bulkhead state live in the decorator). The state
+      // log carries the state name only.
+      return new ResilientMessageGenerator({
+        inner: gemini,
+        ...(deps.resilience === undefined ? {} : { config: deps.resilience }),
+        onCircuitStateChange: (state) => {
+          deps.logger.warn('circuit_state', { state, replicaId: deps.replicaId });
+        },
       });
     }
     default: {
