@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Smash backend after S2 + S4 (hexagon per module)",
+    "title": "Smash backend after S2, S3 and S4 (hexagon per module)",
     "output": "docs/diagramas/backend-architecture.html",
     "quality_profile": "showcase",
     "locale": "en",
@@ -10,15 +10,16 @@
       "url": "https://github.com/carlosbandelli/technical-test-full-stack-developer-ai-first.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "9b1a59b3290b4b5aed100d5f2c862818063f82fa"
+      "revision": "d144566d55f6e87d404ec2a6f6059fb9598bced3"
     }
   },
   "layout": {
     "mode": "grid",
     "cellW": 176,
     "cellH": 64,
-    "gapX": 96,
-    "gapY": 72
+    "gapX": 84,
+    "gapY": 72,
+    "cols": 5
   },
   "components": [
     {
@@ -66,7 +67,7 @@
         }
       ],
       "row": 0,
-      "col": 1,
+      "col": 2,
       "size": [
         172,
         64
@@ -86,7 +87,7 @@
         }
       ],
       "row": 0,
-      "col": 2,
+      "col": 3,
       "size": [
         172,
         64
@@ -110,7 +111,7 @@
         }
       ],
       "row": 1,
-      "col": 1,
+      "col": 2,
       "size": [
         172,
         64
@@ -148,7 +149,7 @@
         }
       ],
       "row": 0,
-      "col": 3,
+      "col": 4,
       "size": [
         172,
         64
@@ -172,7 +173,7 @@
         }
       ],
       "row": 1,
-      "col": 3,
+      "col": 4,
       "size": [
         172,
         64
@@ -191,7 +192,7 @@
         }
       ],
       "row": 2,
-      "col": 3,
+      "col": 4,
       "size": [
         172,
         64
@@ -210,7 +211,7 @@
         }
       ],
       "row": 1,
-      "col": 2,
+      "col": 3,
       "size": [
         172,
         64
@@ -229,7 +230,7 @@
         }
       ],
       "row": 2,
-      "col": 1,
+      "col": 2,
       "size": [
         172,
         64
@@ -248,7 +249,7 @@
         }
       ],
       "row": 2,
-      "col": 2,
+      "col": 3,
       "size": [
         172,
         64
@@ -268,7 +269,7 @@
         }
       ],
       "row": 3,
-      "col": 2,
+      "col": 3,
       "size": [
         172,
         64
@@ -310,7 +311,7 @@
         }
       ],
       "row": 4,
-      "col": 2,
+      "col": 3,
       "size": [
         172,
         64
@@ -334,6 +335,82 @@
         172,
         64
       ]
+    },
+    {
+      "id": "authplugin",
+      "type": "security",
+      "label": "auth-plugin",
+      "sublabel": "onRequest · host must match claim",
+      "sources": [
+        {
+          "path": "backend/src/modules/identity/adapters/in/http/auth-plugin.ts",
+          "line": 51,
+          "end_line": 78
+        }
+      ],
+      "row": 0,
+      "col": 1,
+      "size": [
+        172,
+        64
+      ]
+    },
+    {
+      "id": "authreq",
+      "type": "backend",
+      "label": "AuthenticateRequest",
+      "sublabel": "session cookie to TenantContext",
+      "sources": [
+        {
+          "path": "backend/src/modules/identity/application/authenticate-request.ts",
+          "line": 1,
+          "end_line": 77
+        }
+      ],
+      "row": 1,
+      "col": 1,
+      "size": [
+        172,
+        64
+      ]
+    },
+    {
+      "id": "gettenant",
+      "type": "backend",
+      "label": "GetTenant",
+      "sublabel": "tenancy use case",
+      "sources": [
+        {
+          "path": "backend/src/modules/tenancy/application/get-tenant.ts",
+          "line": 12,
+          "end_line": 20
+        }
+      ],
+      "row": 2,
+      "col": 1,
+      "size": [
+        172,
+        64
+      ]
+    },
+    {
+      "id": "tenantrepo",
+      "type": "backend",
+      "label": "FirestoreTenantRepository",
+      "sublabel": "configVersion derived",
+      "sources": [
+        {
+          "path": "backend/src/modules/tenancy/adapters/out/firestore/firestore-tenant-repository.ts",
+          "line": 12,
+          "end_line": 36
+        }
+      ],
+      "row": 3,
+      "col": 1,
+      "size": [
+        172,
+        64
+      ]
     }
   ],
   "boundaries": [
@@ -352,13 +429,6 @@
       "from": "client",
       "to": "health",
       "label": "GET"
-    },
-    {
-      "id": "client-routes",
-      "from": "client",
-      "to": "routes",
-      "label": "POST JSON",
-      "variant": "emphasis"
     },
     {
       "id": "routes-usecase",
@@ -436,13 +506,59 @@
       "from": "seed",
       "to": "auth",
       "label": "users + claims"
+    },
+    {
+      "id": "client-auth",
+      "from": "client",
+      "to": "authplugin",
+      "label": "Bearer cookie",
+      "variant": "emphasis"
+    },
+    {
+      "id": "auth-routes",
+      "from": "authplugin",
+      "to": "routes",
+      "label": "TenantContext",
+      "variant": "emphasis"
+    },
+    {
+      "id": "auth-authreq",
+      "from": "authplugin",
+      "to": "authreq",
+      "label": "execute"
+    },
+    {
+      "id": "authreq-gettenant",
+      "from": "authreq",
+      "to": "gettenant",
+      "label": "tenant"
+    },
+    {
+      "id": "gettenant-repo",
+      "from": "gettenant",
+      "to": "tenantrepo",
+      "label": "findById"
+    },
+    {
+      "id": "repo-scoped",
+      "from": "tenantrepo",
+      "to": "scoped",
+      "label": "extends"
+    },
+    {
+      "id": "authreq-authemu",
+      "from": "authreq",
+      "to": "auth",
+      "label": "verify cookie",
+      "variant": "security"
     }
   ],
   "cards": [
     {
       "dot": "emerald",
-      "title": "Built (S2 + S4)",
+      "title": "Built (S2, S3, S4)",
       "items": [
+        "Session cookie auth bound to the tenant claim",
         "SuggestMessages with single-flight",
         "POST /v1/suggestions adapter",
         "Fallback: tenant templates, then code defaults",
@@ -456,7 +572,7 @@
         "Gemini adapter (S5)",
         "Redis cache and quota (6.2)",
         "History repository (6.4)",
-        "Auth hook and wiring in buildApp (3.3, 6.6)"
+        "Wiring in buildApp (6.6)"
       ]
     },
     {

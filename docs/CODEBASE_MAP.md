@@ -1,6 +1,6 @@
 # Codebase map
 
-Last updated: 2026-12-11, after Stories S2 (Firebase base) and S4 (suggestions core). Generated from the
+Last updated: 2026-12-11, after Stories S2 (Firebase base), S3 (tenancy + identity) and S4 (suggestions core). Generated from the
 cartographer scripted phases (`.cartographer/`, gitignored: `project-map.json`, `class_diagram.mmd`,
 `segments.mmd`, `endpoints.md`) plus a manual pass. Re-run when a Story closes.
 
@@ -21,6 +21,8 @@ the Gemini SDK; `app.ts`, `main.ts` and `scripts/` are composition roots.
 | `shared/kernel` | core | `tenant-id.ts`, `tenant-context.ts`, `result.ts`, `validation-error.ts`, `clock.ts`, `id-generator.ts` | `TenantId` VO (branded, `^[a-z0-9-]{1,40}$`), `TenantContext`, `Result`, ports for time and ids |
 | `shared/platform` | infra | `config.ts`, `logger.ts`, `http-error.ts`, `tenant-context.ts`, `firebase-admin.ts` | Env config (zod; emulator/production guards), pino logger, error envelope + root handlers, Fastify `tenantContext` decoration (fail-closed 401), Admin SDK clients |
 | `shared/platform/firestore` | infra | `tenant-scoped-repository.ts`, `tenant-paths.ts` | The ONLY place allowed to touch the raw Firestore API; builds `tenants/{tenantId}/...` with validated segments |
+| `tenancy` | domain + application + adapter out | `domain/tenant.ts`, `brand-voice.ts`, `application/get-tenant.ts`, `adapters/out/firestore/{tenant-document,firestore-tenant-repository,config-version}.ts` | `Tenant` aggregate (active/inactive), `BrandVoice`/`Tone`/`TenantLocale` VOs, `GetTenant` (not-found / record-invalid / infra rejection); Firestore schema with `configVersion` always derived from brand voice + tone |
+| `identity` | application + adapters | `application/{authenticate-request,create-session,end-session}.ts`, `adapters/out/firebase/*`, `adapters/in/http/{identity-routes,auth-plugin}.ts` | Session cookies (5 days, sign-in ≤ 5 min, checkRevoked), `AuthenticateRequest` → `TenantContext`, `POST /v1/auth/session` and `/logout`, auth hook (`onRequest`, exact public allowlist, `X-Forwarded-Host` subdomain must equal the claim) |
 | `health` | adapter in | `adapters/in/http/health-routes.ts` | `GET /health/live` (replicaId) |
 | `suggestions/domain` | domain | `occasion.ts`, `relationship.ts`, `locale.ts`, `gift-message.ts`, `suggestion-set.ts`, `kind-input.ts` | Value objects; "other" + free label (NFKC, no prompt delimiters) |
 | `suggestions/application` | application | `suggest-messages.ts`, `ports/*`, `suggest-messages-mapper.ts`, `tenant-snapshot.ts` | `SuggestMessages` use case: cache → quota → model → fallback; single-flight per replica (#16a); ports `MessageGenerator`, `SuggestionCache`, `UsageQuota`, `SuggestionHistoryRepository`, `FallbackProvider`, `UseCaseEvents` |
@@ -48,7 +50,9 @@ tenants/{tenantId}/fallbackTemplates/{id}  occasion, relationship, locale, texts
 | Method | Path | Status |
 |---|---|---|
 | GET | `/health/live` | live |
-| POST | `/v1/suggestions` | adapter + tests; wiring in 6.6, real auth in 3.3 |
+| POST | `/v1/suggestions` | adapter + tests; wiring in 6.6 |
+| POST | `/v1/auth/session` | ID token → session cookie (returned in body for the BFF) |
+| POST | `/v1/auth/logout` | revokes the user's refresh tokens |
 
 ## Guards worth knowing
 
@@ -59,5 +63,5 @@ tenants/{tenantId}/fallbackTemplates/{id}  occasion, relationship, locale, texts
 
 ## Not built yet
 
-`tenancy` and `identity` modules (S3), Gemini adapter (S5), Redis/cockatiel/history (S6), Docker/Traefik (S7),
+Wiring in `buildApp` (6.6), Gemini adapter (S5), Redis/cockatiel/history (S6), Docker/Traefik (S7),
 web app (S9), feedback (S11), CI (S12).
