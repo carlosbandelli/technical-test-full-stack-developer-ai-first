@@ -9,7 +9,6 @@ import {
   SuggestionSet,
 } from '../../modules/suggestions/index.js';
 import { fallbackTemplateId } from '../../modules/suggestions/adapters/out/firestore/index.js';
-import { computeConfigVersion } from './config-version.js';
 import { preflightDemoUsers } from './demo-user-seeder.js';
 import { assertEmulatorOnly, loadSeedConfig, SeedConfigError } from './seed-config.js';
 import { TENANT_SEEDS } from './seed-data.js';
@@ -58,25 +57,6 @@ describe('seed data', () => {
   it('gives each tenant a distinct demo uid and email', () => {
     expect(new Set(TENANT_SEEDS.map((t) => t.demoUser.uid)).size).toBe(TENANT_SEEDS.length);
     expect(new Set(TENANT_SEEDS.map((t) => t.demoUser.email)).size).toBe(TENANT_SEEDS.length);
-  });
-});
-
-describe('computeConfigVersion', () => {
-  const base = { brandVoice: 'warm', defaultTone: 'warm' };
-
-  it('returns the same value for identical config', () => {
-    expect(computeConfigVersion(base)).toBe(computeConfigVersion({ ...base }));
-  });
-
-  it.each([{ brandVoice: 'cold' }, { defaultTone: 'formal' }])('changes when %o changes', (c) => {
-    expect(computeConfigVersion({ ...base, ...c })).not.toBe(computeConfigVersion(base));
-  });
-
-  it('does not depend on the quota (a quota edit must not flush the cache)', () => {
-    const withQuota = { ...base, monthlyQuota: 10 } as typeof base;
-    expect(computeConfigVersion(withQuota)).toBe(
-      computeConfigVersion({ ...withQuota, monthlyQuota: 99 } as typeof base),
-    );
   });
 });
 

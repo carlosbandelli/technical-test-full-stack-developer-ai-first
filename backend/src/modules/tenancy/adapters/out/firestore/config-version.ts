@@ -4,8 +4,6 @@ import { createHash } from 'node:crypto';
 // - monthlyQuota: editing the quota must not flush a still-valid suggestion cache.
 // - defaultLocale: the locale comes from each request and is already its own cache-key part.
 // - fallback templates: fallbacks are never cached.
-// TODO(3.1): move the tenant document schema/mapper and this version rule into the tenancy
-// adapters/out; the seed should then call that instead of owning it.
 export interface VersionedTenantConfig {
   readonly brandVoice: string;
   readonly defaultTone: string;

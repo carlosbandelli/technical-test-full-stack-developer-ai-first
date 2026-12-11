@@ -59,9 +59,9 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 3.1 | `tenancy` module: `Tenant` aggregate, `BrandVoice` VO, `TenantRepository` port + Firestore adapter, `GetTenant`; also move the tenant document schema/mapper and `configVersion` rule from `scripts/seed` into tenancy `adapters/out`, and have the seed call it | Domain tests + port contract test (fake × Firestore emulator) | 2.3 | cc:TODO |
+| 3.1 | `tenancy` module: `Tenant` aggregate, `BrandVoice` VO, `TenantRepository` port + Firestore adapter, `GetTenant`; also move the tenant document schema/mapper and `configVersion` rule from `scripts/seed` into tenancy `adapters/out`, and have the seed call it | Domain tests + port contract test (fake × Firestore emulator) | 2.3 | cc:done |
 | 3.2 | [feature:security] `identity` module: `TokenVerifier` port, `FirebaseSessionCookieVerifier`, `AuthenticateRequest` → `TenantContext`; `POST /v1/auth/session`, `POST /v1/auth/logout` | Emulator tests: ID token → session cookie → verified context | 3.1 | cc:TODO |
-| 3.3 | [feature:security] Auth hook (replaces the fake auth plugin of 4.4): 401 (no/invalid cookie), 403 (inactive tenant, subdomain from `X-Forwarded-Host` ≠ claim), 503 `AUTH_UNAVAILABLE` fail-closed; `tenantId` from body/query/header ignored | Tests for each status and for the injection attempt | 3.2 | cc:TODO |
+| 3.3 | [feature:security] Auth hook (replaces the fake auth plugin of 4.4): 401 (no/invalid cookie), 403 (inactive tenant, subdomain from `X-Forwarded-Host` ≠ claim), 503 `AUTH_UNAVAILABLE` fail-closed; `tenantId` from body/query/header ignored; map GetTenant rejection → 503 AUTH_UNAVAILABLE; tenant-not-found, tenant-record-invalid and inactive → 403; one tenant read per request (no cache yet; revisit with N requests × 2 replicas) | Tests for each status and for the injection attempt | 3.2 | cc:TODO |
 
 ## S4 — Suggestions & fallback domain (Epic E2) · agent: `typescript-pro`
 
@@ -78,7 +78,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 5.1 | Prompt builder: brand voice + tone + locale, user fields delimited as data (prompt-injection defence), `promptVersion` | Snapshot + injection tests | 4.3 | cc:TODO |
+| 5.1 | Prompt builder: brand voice + tone + locale, user fields delimited as data (prompt-injection defence), `promptVersion`; brandVoice/name are tenant data: delimit as data, use non-quote delimiters (a brandVoice may end in quotes) | Snapshot + injection tests | 4.3 | cc:TODO |
 | 5.2 | `GeminiMessageGenerator` (`@google/genai`, Flash via `GEMINI_MODEL`): `responseSchema` + zod re-validation, `safetySettings`, `maxOutputTokens`, error mapping (transient vs permanent), token usage | Mocked SDK tests for every row of the Gemini error table; port contract test | 5.1 | cc:TODO |
 | 5.3 | `LLM_PROVIDER` swap point in the composition root (documented; Gemini only implementation) | Test: unknown provider fails fast at boot | 5.2 | cc:TODO |
 

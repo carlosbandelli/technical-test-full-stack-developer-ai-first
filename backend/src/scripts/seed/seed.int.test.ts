@@ -5,6 +5,8 @@ import { getAuthClient, getFirestoreClient } from '../../modules/shared/platform
 import { TenantId } from '../../modules/shared/kernel/index.js';
 import { TenantScopedRepository } from '../../modules/shared/platform/firestore/tenant-scoped-repository.js';
 import { fallbackTemplateId } from '../../modules/suggestions/adapters/out/firestore/index.js';
+import { FirestoreTenantRepository } from '../../modules/tenancy/adapters/out/firestore/index.js';
+import { computeConfigVersion } from '../../modules/tenancy/adapters/out/firestore/index.js';
 import { runSeed } from './run-seed.js';
 import { TENANT_SEEDS } from './seed-data.js';
 import type { TenantSeed } from './seed-data.js';
@@ -43,6 +45,12 @@ class SeedReader extends TenantScopedRepository {
   }
 }
 
+const trustedTenantId = (id: string): TenantId => {
+  const created = TenantId.create(id);
+  if (!created.ok) throw new Error('bad id');
+  return created.value;
+};
+
 describe('seed (emulators)', () => {
   const reader = new SeedReader();
 
@@ -66,6 +74,18 @@ describe('seed (emulators)', () => {
     }
   });
 
+  it('writes tenant documents the tenancy repository reads back as valid active tenants', async () => {
+    const repository = new FirestoreTenantRepository({ db });
+    for (const seed of TENANT_SEEDS) {
+      const found = await repository.findById(trustedTenantId(seed.id));
+      if (!found.ok || found.value === undefined) throw new Error(`${seed.id} not readable`);
+      expect(found.value.isActive()).toBe(true);
+      expect(found.value.brandVoice.value).toBe(seed.brandVoice);
+      expect(found.value.defaultLocale.value).toBe(seed.defaultLocale);
+      expect(found.value.monthlyQuota).toBe(seed.monthlyQuota);
+    }
+  });
+
   it('stores exactly the seeded template documents, with their texts, after two runs', async () => {
     for (const seed of TENANT_SEEDS) {
       const templates = await reader.templates(seed.id);
@@ -84,6 +104,26 @@ describe('seed (emulators)', () => {
         ).toEqual(expected.texts);
       }
     }
+  });
+
+  it('derives the stored configVersion from the stored (normalised) text, even for padded seed input', async () => {
+    const [acme] = TENANT_SEEDS;
+    if (acme === undefined) throw new Error('no seed');
+    const padded: TenantSeed = {
+      ...acme,
+      id: 'padded-seed',
+      brandVoice: `  ${acme.brandVoice.replace(' ', '    ')}  `,
+      demoUser: { uid: 'demo-padded', email: 'demo@padded.test' },
+    };
+    await runSeed({ db, auth, demoPassword: PASSWORD, tenants: [padded] });
+    const stored = await reader.tenant('padded-seed');
+    expect(stored?.brandVoice).not.toBe(padded.brandVoice);
+    expect(stored?.configVersion).toBe(
+      computeConfigVersion({
+        brandVoice: stored?.brandVoice as string,
+        defaultTone: stored?.defaultTone as string,
+      }),
+    );
   });
 
   it('keeps configVersion unchanged when the seed runs again', async () => {
