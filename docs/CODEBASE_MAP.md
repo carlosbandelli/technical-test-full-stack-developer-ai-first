@@ -12,7 +12,7 @@ the board script, lint/depcruise guards and their tests.
 
 Dependency rule (dependency-cruiser + ESLint): `adapters/in → application → domain ← adapters/out`;
 modules talk only through `index.ts`; `domain`/`application` never import Fastify, firebase-admin, Redis or
-the Gemini SDK; `app.ts`, `main.ts` and `scripts/` are composition roots.
+the Gemini SDK; `app.ts`, `main.ts`, `composition/` and `scripts/` are composition roots.
 
 ## Backend modules (`backend/src/modules/`)
 
@@ -30,6 +30,10 @@ the Gemini SDK; `app.ts`, `main.ts` and `scripts/` are composition roots.
 | `suggestions/adapters/out/default-fallback` | adapter out | `default-fallback-provider.ts`, `fallback-catalog.ts`, `templates.*.ts` | Code-default templates (occasion × locale), validated at startup |
 | `suggestions/adapters/out/firestore` | adapter out | `tenant-fallback-provider.ts`, `firestore-template-store.ts`, `fallback-template-id.ts` | Tenant templates first (by deterministic id), code defaults second; never rejects (1 s deadline) |
 | `suggestions/adapters/out/llm` | adapter out | `prompt-builder.ts` | Provider-neutral, pure prompt builder: fixed system instruction + one `<request_data>` JSON block for untrusted values (brackets, separators, invisible chars escaped), `PROMPT_VERSION` pinned by per-locale fingerprints, `RESPONSE_LIMITS` from domain constants. `adapters/out/gemini/` (5.2) owns the SDK call and resilience |
+
+## Composition (`backend/src/composition/`)
+
+`message-generator-factory.ts`: `createMessageGenerator(config, deps)` is the `LLM_PROVIDER` swap point (no key -> `DisabledMessageGenerator`, else Gemini; exported for 6.6). New provider: add the enum value in `config.ts`, an adapter implementing `MessageGenerator` that passes `adapters/out/llm/message-generator.contract.ts`, and a case in the factory's exhaustive `switch`.
 
 ## Scripts
 

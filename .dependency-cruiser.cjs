@@ -7,7 +7,7 @@
 //   backend/src/modules/shared/kernel     pure building blocks (types, ports like Clock/IdGenerator,
 //                                         errors, Result), importable by anyone via index.ts
 //   backend/src/modules/shared/platform   Firestore/Redis/Firebase clients, adapters + root only
-//   backend/src/main.ts, app.ts, scripts/ composition root, may import anything
+//   backend/src/main.ts, app.ts, composition/, scripts/ composition root, may import anything
 //
 // Convention that makes the rules below sound: a module's index.ts exports ONLY domain and
 // application (use cases, DTOs, ports). Adapters are never re-exported; the composition root
@@ -58,13 +58,13 @@ module.exports = {
     {
       name: 'composition-root-only',
       comment:
-        'Only the composition root (main.ts, app.ts, scripts/) may deep-import module internals ' +
+        'Only the composition root (main.ts, app.ts, composition/, scripts/) may deep-import module internals ' +
         '(adapters) to wire them together. Any other file outside modules/ goes through index.ts, ' +
         'otherwise wiring logic leaks all over the codebase. Tests of the root are exempt.',
       severity: 'error',
       from: {
         path: '^backend/src/',
-        pathNot: [`^backend/src/(modules/|main\\.ts$|app\\.ts$|scripts/)`, TEST_FILES],
+        pathNot: [`^backend/src/(modules/|main\\.ts$|app\\.ts$|composition/|scripts/)`, TEST_FILES],
       },
       to: {
         path: `${MODULES}${UNIT}/`,
@@ -238,7 +238,7 @@ module.exports = {
           '(^|/)index\\.ts$',
           '\\.d\\.ts$',
           '^backend/src/(main|app)\\.ts$',
-          '^backend/src/scripts/',
+          '^backend/src/(scripts|composition)/',
           // Next.js loads these by file convention, nothing imports them.
           '^web/src/app/.*(page|layout|route|loading|error|not-found|template)\\.tsx?$',
           '^web/src/(middleware|instrumentation)\\.ts$',
