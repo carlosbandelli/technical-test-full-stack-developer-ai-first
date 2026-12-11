@@ -17,8 +17,12 @@ Repositório `carlosbandelli/technical-test-full-stack-developer-ai-first` (púb
 
 ## Codebase Overview
 
-A definir. Quando houver código, rodar o cartographer e manter o resumo aqui; detalhes em
-[docs/CODEBASE_MAP.md](docs/CODEBASE_MAP.md).
+Monólito modular em `backend/src/modules/` (hexágono por módulo): `shared/kernel` (`TenantId`, `TenantContext`,
+`Result`), `shared/platform` (config, logger, envelope de erro, Admin SDK, `TenantScopedRepository`, único ponto
+de acesso cru ao Firestore), `health`, `suggestions` (domínio, `SuggestMessages` com single-flight, rota
+`POST /v1/suggestions`, fallback do código + templates do tenant no Firestore). Seed só de emulador em
+`backend/src/scripts/seed/`. `web/` ainda é esqueleto. Detalhes em [docs/CODEBASE_MAP.md](docs/CODEBASE_MAP.md)
+(atualizado ao fechar S2 e S4).
 
 ## Como trabalhamos
 
