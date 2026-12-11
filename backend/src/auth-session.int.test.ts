@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import Fastify from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { systemClock } from './modules/shared/kernel/index.js';
+import { envelopeErrorHandler } from './modules/shared/platform/http-error.js';
+import { authPlugin } from './modules/identity/adapters/in/http/auth-plugin.js';
 import { loadConfig } from './modules/shared/platform/config.js';
 import { getAuthClient, getFirestoreClient } from './modules/shared/platform/firebase-admin.js';
 import { FirebaseSessionCookieIssuer } from './modules/identity/adapters/out/firebase/index.js';
@@ -149,5 +152,34 @@ describe('Firebase session cookies x Auth emulator', () => {
       ok: false,
       error: { code: 'unauthenticated' },
     });
+  });
+
+  // The auth plugin end to end: a real session cookie from the emulator, the real use case, the
+  // host header the BFF forwards.
+  it('auth plugin: 200 for host acme.localhost and 403 for globex.localhost, same cookie', async () => {
+    const { email } = await newUser({ tenantId: 'acme' });
+    const session = await createSession.execute(await signIn(email));
+    if (!session.ok) throw new Error('could not create the session');
+    const app = Fastify();
+    try {
+      app.setErrorHandler(envelopeErrorHandler);
+      await app.register(authPlugin, { authenticate });
+      app.get('/v1/protected', (request) => ({ tenantId: request.tenantContext?.tenant.id.value }));
+      const call = (host: string) =>
+        app.inject({
+          method: 'GET',
+          url: '/v1/protected',
+          headers: {
+            authorization: `Bearer ${session.value.sessionCookie}`,
+            'x-forwarded-host': host,
+          },
+        });
+      const allowed = await call('acme.localhost');
+      expect(allowed.statusCode).toBe(200);
+      expect(allowed.json()).toEqual({ tenantId: 'acme' });
+      expect((await call('globex.localhost')).statusCode).toBe(403);
+    } finally {
+      await app.close();
+    }
   });
 });
