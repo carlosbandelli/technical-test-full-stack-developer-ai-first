@@ -8,8 +8,8 @@ import type {
 // comes from the environment (see seed-config.ts).
 
 export interface FallbackTemplateSeed {
-  // Deterministic, human-readable id: re-seeding overwrites the same document instead of adding one.
-  readonly id: string;
+  // No id field: the document id is derived with fallbackTemplateId (the same builder the reader
+  // uses), so re-seeding overwrites the same document and writer and reader cannot drift.
   readonly occasion: OccasionKind;
   readonly relationship: RelationshipKind;
   readonly locale: LocaleCode;
@@ -40,7 +40,6 @@ export const TENANT_SEEDS: readonly TenantSeed[] = [
     monthlyQuota: 50,
     fallbackTemplates: [
       {
-        id: 'birthday-friend-en',
         occasion: 'birthday',
         relationship: 'friend',
         locale: 'en',
@@ -50,7 +49,6 @@ export const TENANT_SEEDS: readonly TenantSeed[] = [
         ],
       },
       {
-        id: 'thank-you-other-en',
         occasion: 'thank-you',
         relationship: 'other',
         locale: 'en',
@@ -60,7 +58,6 @@ export const TENANT_SEEDS: readonly TenantSeed[] = [
         ],
       },
       {
-        id: 'wedding-other-en',
         occasion: 'wedding',
         relationship: 'other',
         locale: 'en',
@@ -82,7 +79,6 @@ export const TENANT_SEEDS: readonly TenantSeed[] = [
     monthlyQuota: 20,
     fallbackTemplates: [
       {
-        id: 'birthday-other-pt-br',
         occasion: 'birthday',
         relationship: 'other',
         locale: 'pt-BR',
@@ -92,7 +88,6 @@ export const TENANT_SEEDS: readonly TenantSeed[] = [
         ],
       },
       {
-        id: 'thank-you-client-pt-br',
         occasion: 'thank-you',
         relationship: 'client',
         locale: 'pt-BR',
@@ -102,7 +97,6 @@ export const TENANT_SEEDS: readonly TenantSeed[] = [
         ],
       },
       {
-        id: 'congratulations-colleague-pt-br',
         occasion: 'congratulations',
         relationship: 'colleague',
         locale: 'pt-BR',

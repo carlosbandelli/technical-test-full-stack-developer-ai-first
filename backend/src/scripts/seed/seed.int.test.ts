@@ -4,6 +4,7 @@ import { loadConfig } from '../../modules/shared/platform/config.js';
 import { getAuthClient, getFirestoreClient } from '../../modules/shared/platform/firebase-admin.js';
 import { TenantId } from '../../modules/shared/kernel/index.js';
 import { TenantScopedRepository } from '../../modules/shared/platform/firestore/tenant-scoped-repository.js';
+import { fallbackTemplateId } from '../../modules/suggestions/adapters/out/firestore/index.js';
 import { runSeed } from './run-seed.js';
 import { TENANT_SEEDS } from './seed-data.js';
 import type { TenantSeed } from './seed-data.js';
@@ -69,10 +70,18 @@ describe('seed (emulators)', () => {
     for (const seed of TENANT_SEEDS) {
       const templates = await reader.templates(seed.id);
       expect(templates.map((t) => t.id).sort()).toEqual(
-        seed.fallbackTemplates.map((t) => t.id).sort(),
+        seed.fallbackTemplates
+          .map((t) => fallbackTemplateId(t.occasion, t.relationship, t.locale))
+          .sort(),
       );
       for (const expected of seed.fallbackTemplates) {
-        expect(templates.find((t) => t.id === expected.id)?.texts).toEqual(expected.texts);
+        expect(
+          templates.find(
+            (t) =>
+              t.id ===
+              fallbackTemplateId(expected.occasion, expected.relationship, expected.locale),
+          )?.texts,
+        ).toEqual(expected.texts);
       }
     }
   });

@@ -8,6 +8,7 @@ import {
   RELATIONSHIP_KINDS,
   SuggestionSet,
 } from '../../modules/suggestions/index.js';
+import { fallbackTemplateId } from '../../modules/suggestions/adapters/out/firestore/index.js';
 import { computeConfigVersion } from './config-version.js';
 import { preflightDemoUsers } from './demo-user-seeder.js';
 import { assertEmulatorOnly, loadSeedConfig, SeedConfigError } from './seed-config.js';
@@ -34,7 +35,11 @@ describe('seed data', () => {
     expect(TenantId.create(t.id).ok).toBe(true);
     expect(t.monthlyQuota).toBeGreaterThan(0);
     expect(t.fallbackTemplates.length).toBeGreaterThan(0);
-    expect(new Set(t.fallbackTemplates.map((f) => f.id)).size).toBe(t.fallbackTemplates.length);
+    expect(
+      new Set(
+        t.fallbackTemplates.map((f) => fallbackTemplateId(f.occasion, f.relationship, f.locale)),
+      ).size,
+    ).toBe(t.fallbackTemplates.length);
     for (const f of t.fallbackTemplates) {
       expect(OCCASION_KINDS).toContain(f.occasion);
       expect(RELATIONSHIP_KINDS).toContain(f.relationship);
@@ -42,7 +47,8 @@ describe('seed data', () => {
       // Same shape the code-default catalog serves: 2 to 3 messages per (occasion, relationship, locale).
       const messages = f.texts.map((text) => {
         const m = GiftMessage.create(text);
-        if (!m.ok) throw new Error(`${f.id}: ${m.error.message}`);
+        if (!m.ok)
+          throw new Error(`${f.occasion}/${f.relationship}/${f.locale}: ${m.error.message}`);
         return m.value;
       });
       expect(SuggestionSet.create(messages).ok).toBe(true);
