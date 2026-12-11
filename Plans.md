@@ -68,9 +68,9 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
 | 4.1 | Domain VOs: `Occasion`, `Relationship` (list + "Other" ≤ 40 chars), `Locale`, `GiftMessage`, `SuggestionSet` (2–3 items, max length) | VOs reject invalid values (tests) | 1.2 | cc:done |
-| 4.2 | `FallbackProvider` port inside `suggestions` (no separate module) with default templates in code | Tests: every occasion/relationship/locale has a fallback | 4.1 | cc:TODO |
+| 4.2 | `FallbackProvider` port inside `suggestions` (no separate module) with default templates in code | Tests: every occasion/relationship/locale has a fallback | 4.1 | cc:done |
 | 4.5 | Firestore adapter for tenant fallback templates (tenant templates first, code defaults second) | Contract test fake × emulator | 4.2, 2.3 | cc:TODO |
-| 4.3 | `SuggestMessages` use case with ports `MessageGenerator`, `SuggestionCache`, `SuggestionHistoryRepository`, `UsageQuota`; `source: llm \| cache \| fallback` | Use case tests with fakes for every source path | 4.1, 4.2 | cc:TODO |
+| 4.3 | `SuggestMessages` use case with ports `MessageGenerator`, `SuggestionCache`, `SuggestionHistoryRepository`, `UsageQuota`; `source: llm \| cache \| fallback` | Use case tests with fakes for every source path | 4.1, 4.2 | cc:done |
 | 4.4 | HTTP adapter `POST /v1/suggestions`: zod schema, mapper, error envelope `{ requestId, error: { code, message } }`, body size limit; tested with a fake auth plugin injecting `TenantContext` | `inject()` tests: 200, 400 `VALIDATION_ERROR`; no stack in errors | 4.3 | cc:TODO |
 
 ## S5 — Gemini adapter (Epic E2) · agent: `llm-architect`

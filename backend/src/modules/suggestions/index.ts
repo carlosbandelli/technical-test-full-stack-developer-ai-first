@@ -1,4 +1,33 @@
 // Public API of the `suggestions` module: only domain and application are exported.
-// (Application exports are added with the use cases.)
 export * from './domain/index.js';
 export type { FallbackProvider, FallbackRequest } from './application/ports/fallback-provider.js';
+export { SuggestMessages } from './application/suggest-messages.js';
+export type { SuggestMessagesDeps } from './application/suggest-messages.js';
+export type {
+  QuotaExceeded,
+  SuggestMessagesInput,
+  SuggestMessagesOutput,
+  SuggestionSource,
+} from './application/suggest-messages-dto.js';
+export type { TenantSnapshot } from './application/tenant-snapshot.js';
+export { GENERATION_FAILURE_REASONS } from './application/ports/message-generator.js';
+export type {
+  GeneratedMessages,
+  GenerationFailure,
+  GenerationFailureReason,
+  GenerationRequest,
+  MessageGenerator,
+  TokenUsage,
+} from './application/ports/message-generator.js';
+export type { SuggestionCache, SuggestionCacheKey } from './application/ports/suggestion-cache.js';
+export type {
+  SuggestionHistoryEntry,
+  SuggestionHistoryRepository,
+} from './application/ports/suggestion-history-repository.js';
+export type { QuotaDecision, UsageQuota } from './application/ports/usage-quota.js';
+export type {
+  DependencyName,
+  DependencyOperations,
+  DependencyOperation,
+  UseCaseEvents,
+} from './application/ports/use-case-events.js';
