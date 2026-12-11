@@ -31,6 +31,16 @@ describe('buildApp', () => {
     expect(response.json()).toEqual({ status: 'ok', replicaId: 'replica-a' });
   });
 
+  it('answers an unknown route with the envelope and does not echo the query string', async () => {
+    const app = await build();
+
+    const response = await app.inject({ method: 'GET', url: '/nope?secret=hunter2' });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json<{ error: { code: string } }>().error.code).toBe('NOT_FOUND');
+    expect(response.body).not.toContain('hunter2');
+  });
+
   it('boots without a Gemini key', async () => {
     expect(config.GEMINI_API_KEY).toBeUndefined();
     await expect(buildApp({ config })).resolves.toBeDefined();

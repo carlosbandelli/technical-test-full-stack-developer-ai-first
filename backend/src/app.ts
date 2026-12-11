@@ -1,5 +1,9 @@
 import Fastify, { LogController, type FastifyInstance } from 'fastify';
 import { healthRoutes } from './modules/health/adapters/in/http/health-routes.js';
+import {
+  envelopeErrorHandler,
+  envelopeNotFoundHandler,
+} from './modules/shared/platform/http-error.js';
 import type { AppConfig } from './modules/shared/platform/config.js';
 import {
   REQUEST_ID_HEADER,
@@ -32,6 +36,10 @@ export async function buildApp({ config, logStream }: AppDeps): Promise<FastifyI
   app.addHook('onSend', async (request, reply) => {
     reply.header(REQUEST_ID_HEADER, request.id);
   });
+
+  // Root handlers: the defaults echo the query string (404) and error.message (5xx) to the client.
+  app.setErrorHandler(envelopeErrorHandler);
+  app.setNotFoundHandler(envelopeNotFoundHandler);
 
   await app.register(healthRoutes, { replicaId: config.REPLICA_ID });
   return app;

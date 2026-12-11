@@ -539,6 +539,9 @@ Resposta **200**:
 | 400 `VALIDATION_ERROR` | Entrada inválida |
 | 401 `UNAUTHORIZED` | Sem sessão válida |
 | 403 `FORBIDDEN` / `TENANT_INACTIVE` | Tenant diferente do claim ou inativo |
+| 413 `PAYLOAD_TOO_LARGE` | Corpo acima do limite (16 KB) |
+| 415 `UNSUPPORTED_MEDIA_TYPE` | `Content-Type` diferente de `application/json` |
+| 404 `NOT_FOUND` | Rota inexistente |
 | 429 `RATE_LIMITED` / `QUOTA_EXCEEDED` | Limite ou cota (header `Retry-After`) |
 | 500 `INTERNAL_ERROR` | Erro inesperado nosso |
 | 503 `AUTH_UNAVAILABLE` | Firebase Auth fora |
