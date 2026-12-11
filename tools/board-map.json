@@ -10,7 +10,7 @@
       "number": 2,
       "node": "I_kwDOWOiVcM8AAAABnPGAEg",
       "item": "PVTI_lAHOBMLW6c4BvYG8zhQU9WE",
-      "status": "In Progress"
+      "status": "Done"
     },
     "E3": {
       "number": 3,
@@ -72,7 +72,7 @@
       "node": "I_kwDOWOiVcM8AAAABnPISdQ",
       "item": "PVTI_lAHOBMLW6c4BvYG8zhQU_40",
       "epic": "E2",
-      "status": "In Progress"
+      "status": "Done"
     },
     "S6": {
       "number": 33,
@@ -277,7 +277,7 @@
       "node": "I_kwDOWOiVcM8AAAABnPIi_g",
       "item": "PVTI_lAHOBMLW6c4BvYG8zhQVAIc",
       "story": "S5",
-      "status": "Todo"
+      "status": "Done"
     },
     "6.1": {
       "number": 34,
