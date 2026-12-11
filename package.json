@@ -17,6 +17,7 @@
     "depcruise": "npm run depcruise:backend && npm run depcruise:web",
     "depcruise:backend": "depcruise backend/src --config .dependency-cruiser.cjs --ts-config backend/tsconfig.json",
     "depcruise:web": "depcruise web/src --config .dependency-cruiser.cjs --ts-config web/tsconfig.json",
+    "seed": "npm run seed --workspace backend",
     "test:integration": "firebase emulators:exec --only firestore,auth --project demo-smash \"vitest run --project integration\"",
     "check": "npm run lint && npm run typecheck && npm test && npm run depcruise && npm run format:check",
     "format": "prettier --write .",

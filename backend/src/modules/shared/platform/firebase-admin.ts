@@ -1,4 +1,4 @@
-import { getApps, initializeApp } from 'firebase-admin/app';
+import { deleteApp, getApps, initializeApp } from 'firebase-admin/app';
 import type { App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import type { Auth } from 'firebase-admin/auth';
@@ -36,4 +36,13 @@ export function getFirestoreClient(config: FirebaseConfig): Firestore {
 
 export function getAuthClient(config: FirebaseConfig): Auth {
   return getAuth(resolveApp(config));
+}
+
+// For one-shot scripts (the seed): terminate Firestore and delete the app so open channels do not
+// keep the process alive. A no-op when no client was ever created.
+export async function closeFirebaseClients(): Promise<void> {
+  const app = getApps().find((candidate) => candidate.name === APP_NAME);
+  if (!app) return;
+  await getFirestore(app).terminate();
+  await deleteApp(app);
 }

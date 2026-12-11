@@ -53,13 +53,13 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 |---|---|---|---|---|
 | 2.1 | [feature:security] `firebase.json` (Firestore + Auth emulators, project `demo-smash`), `firestore.rules` deny-all, `firestore.indexes.json` | Rules test (`@firebase/rules-unit-testing`) proves browser access denied; `test:integration` drops `--passWithNoTests` and runs via `firebase emulators:exec` | 1.1 | cc:done |
 | 2.2 | [feature:security] `shared/kernel` (`TenantId` VO `^[a-z0-9-]{1,40}$`, `TenantContext`, errors, `Clock`, `IdGenerator`) and `shared/platform` (Admin SDK clients); `TenantScopedRepository` base (`tenants/{tenantId}/...` only); lint rule forbidding `collection`/`doc`/`collectionGroup`/`getAll`/`runTransaction` outside it (rule scoped to `backend/src/**`; `firebase/**` rules tests use the client SDK on purpose) | Unit tests on `TenantId` and path building; lint fails on each forbidden call | 2.1, 1.2 | cc:done |
-| 2.3 | Idempotent seed: tenants `acme` (warm, en) and `globex` (formal, pt-BR) with brand voice, tone, quota, fallback templates; one demo user each with `tenantId` claim | Seed runs twice without duplicates; emulator test reads both tenants and claims | 2.2 | cc:TODO |
+| 2.3 | Idempotent seed: tenants `acme` (warm, en) and `globex` (formal, pt-BR) with brand voice, tone, quota, fallback templates; one demo user each with `tenantId` claim | Seed runs twice without duplicates; emulator test reads both tenants and claims | 2.2 | cc:done |
 
 ## S3 — Tenancy & identity (Epic E2) · agents: `typescript-pro` (3.1), `security-engineer` (3.2, 3.3)
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 3.1 | `tenancy` module: `Tenant` aggregate, `BrandVoice` VO, `TenantRepository` port + Firestore adapter, `GetTenant` | Domain tests + port contract test (fake × Firestore emulator) | 2.3 | cc:TODO |
+| 3.1 | `tenancy` module: `Tenant` aggregate, `BrandVoice` VO, `TenantRepository` port + Firestore adapter, `GetTenant`; also move the tenant document schema/mapper and `configVersion` rule from `scripts/seed` into tenancy `adapters/out`, and have the seed call it | Domain tests + port contract test (fake × Firestore emulator) | 2.3 | cc:TODO |
 | 3.2 | [feature:security] `identity` module: `TokenVerifier` port, `FirebaseSessionCookieVerifier`, `AuthenticateRequest` → `TenantContext`; `POST /v1/auth/session`, `POST /v1/auth/logout` | Emulator tests: ID token → session cookie → verified context | 3.1 | cc:TODO |
 | 3.3 | [feature:security] Auth hook (replaces the fake auth plugin of 4.4): 401 (no/invalid cookie), 403 (inactive tenant, subdomain from `X-Forwarded-Host` ≠ claim), 503 `AUTH_UNAVAILABLE` fail-closed; `tenantId` from body/query/header ignored | Tests for each status and for the injection attempt | 3.2 | cc:TODO |
 

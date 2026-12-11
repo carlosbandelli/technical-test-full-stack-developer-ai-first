@@ -1,6 +1,6 @@
 import { deleteApp, getApps } from 'firebase-admin/app';
 import { afterEach, describe, expect, it } from 'vitest';
-import { getAuthClient } from './firebase-admin.js';
+import { closeFirebaseClients, getAuthClient } from './firebase-admin.js';
 
 // Constructing the clients does not connect anywhere, so this stays a unit test.
 describe('Firebase Admin app', () => {
@@ -20,5 +20,14 @@ describe('Firebase Admin app', () => {
     getAuthClient({ FIREBASE_PROJECT_ID: 'demo-smash' });
 
     expect(() => getAuthClient({ FIREBASE_PROJECT_ID: 'demo-other' })).toThrow(/different project/);
+  });
+
+  it('closes the app it created and is a no-op when there is none', async () => {
+    await closeFirebaseClients();
+    getAuthClient({ FIREBASE_PROJECT_ID: 'demo-smash' });
+
+    await closeFirebaseClients();
+
+    expect(getApps()).toHaveLength(0);
   });
 });
