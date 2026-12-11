@@ -106,7 +106,9 @@ export class FakeGenerator implements MessageGenerator {
     this.openGate = undefined;
   }
 
-  async generate(request: GenerationRequest): Promise<Result<GeneratedMessages, GenerationFailure>> {
+  async generate(
+    request: GenerationRequest,
+  ): Promise<Result<GeneratedMessages, GenerationFailure>> {
     this.calls.push(request);
     this.onCall?.();
     if (this.gate !== undefined) await this.gate;
