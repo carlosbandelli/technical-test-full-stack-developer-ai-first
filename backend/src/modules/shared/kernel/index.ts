@@ -3,3 +3,4 @@ export { err, isErr, isOk, ok } from './result.js';
 export type { Err, Ok, Result } from './result.js';
 export { validationError } from './validation-error.js';
 export type { ValidationError } from './validation-error.js';
+export { TenantId } from './tenant-id.js';
