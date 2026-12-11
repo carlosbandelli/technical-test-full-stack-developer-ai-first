@@ -538,6 +538,7 @@ Resposta **200**:
 |---|---|
 | 400 `VALIDATION_ERROR` | Entrada inválida |
 | 401 `UNAUTHORIZED` | Sem sessão válida |
+| 401 `RECENT_SIGN_IN_REQUIRED` | Login com mais de 5 min ao criar a sessão (refazer o login) |
 | 403 `FORBIDDEN` / `TENANT_INACTIVE` | Tenant diferente do claim ou inativo |
 | 413 `PAYLOAD_TOO_LARGE` | Corpo acima do limite (16 KB) |
 | 415 `UNSUPPORTED_MEDIA_TYPE` | `Content-Type` diferente de `application/json` |
