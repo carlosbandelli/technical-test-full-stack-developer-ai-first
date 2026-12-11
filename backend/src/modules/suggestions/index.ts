@@ -10,9 +10,14 @@ export type {
   SuggestionSource,
 } from './application/suggest-messages-dto.js';
 export type { TenantSnapshot } from './application/tenant-snapshot.js';
-export { GENERATION_FAILURE_REASONS } from './application/ports/message-generator.js';
+export {
+  countsTowardBreaker,
+  GENERATION_FAILURE_REASONS,
+  isTransientFailure,
+} from './application/ports/message-generator.js';
 export type {
   GeneratedMessages,
+  GenerateOptions,
   GenerationFailure,
   GenerationFailureReason,
   GenerationRequest,

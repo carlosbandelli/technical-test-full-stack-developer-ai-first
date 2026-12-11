@@ -30,6 +30,9 @@ const configSchema = z
       (value) => (typeof value === 'string' ? value.trim() || undefined : value),
       z.string().min(1).optional(),
     ),
+    // A Flash model on purpose (latency within the 4 s attempt, cost). The Gemini adapter turns
+    // thinking off (budget 0) only for model names containing "flash"; other models keep their
+    // default thinking, which is slower and bills extra output tokens.
     GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
     LLM_PROVIDER: z.enum(['gemini']).default('gemini'),
     // Firebase project ids are 6 to 30 characters: lowercase letters, digits and hyphens, starting

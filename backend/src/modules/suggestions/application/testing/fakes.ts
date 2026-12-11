@@ -6,6 +6,7 @@ import { GiftMessage, Locale, Occasion, Relationship, SuggestionSet } from '../.
 import { unwrap } from '../../domain/testing.js';
 import type { FallbackProvider, FallbackRequest } from '../ports/fallback-provider.js';
 import type {
+  GenerateOptions,
   GeneratedMessages,
   GenerationFailure,
   GenerationRequest,
@@ -108,7 +109,10 @@ export class FakeGenerator implements MessageGenerator {
 
   async generate(
     request: GenerationRequest,
+    options: GenerateOptions = {},
   ): Promise<Result<GeneratedMessages, GenerationFailure>> {
+    // Same contract as a real adapter: an aborted caller gets 'timeout', no call is recorded.
+    if (options.signal?.aborted === true) return err({ reason: 'timeout' });
     this.calls.push(request);
     this.onCall?.();
     if (this.gate !== undefined) await this.gate;
