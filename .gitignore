@@ -52,3 +52,7 @@ Thumbs.db
 
 # CodeGraph (índice local)
 .codegraph/
+
+# Catch-all for emulator debug logs; .firebase/ is the Firebase CLI cache (emulator exports go to emulator-data/, ignored above)
+*-debug.log
+.firebase/

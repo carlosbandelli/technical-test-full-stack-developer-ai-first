@@ -51,8 +51,8 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 2.1 | [feature:security] `firebase.json` (Firestore + Auth emulators, project `demo-smash`), `firestore.rules` deny-all, `firestore.indexes.json` | Rules test (`@firebase/rules-unit-testing`) proves browser access denied; `test:integration` drops `--passWithNoTests` and runs via `firebase emulators:exec` | 1.1 | cc:TODO |
-| 2.2 | [feature:security] `shared/kernel` (`TenantId` VO `^[a-z0-9-]{1,40}$`, `TenantContext`, errors, `Clock`, `IdGenerator`) and `shared/platform` (Admin SDK clients); `TenantScopedRepository` base (`tenants/{tenantId}/...` only); lint rule forbidding `collection`/`doc`/`collectionGroup`/`getAll`/`runTransaction` outside it | Unit tests on `TenantId` and path building; lint fails on each forbidden call | 2.1, 1.2 | cc:TODO |
+| 2.1 | [feature:security] `firebase.json` (Firestore + Auth emulators, project `demo-smash`), `firestore.rules` deny-all, `firestore.indexes.json` | Rules test (`@firebase/rules-unit-testing`) proves browser access denied; `test:integration` drops `--passWithNoTests` and runs via `firebase emulators:exec` | 1.1 | cc:done |
+| 2.2 | [feature:security] `shared/kernel` (`TenantId` VO `^[a-z0-9-]{1,40}$`, `TenantContext`, errors, `Clock`, `IdGenerator`) and `shared/platform` (Admin SDK clients); `TenantScopedRepository` base (`tenants/{tenantId}/...` only); lint rule forbidding `collection`/`doc`/`collectionGroup`/`getAll`/`runTransaction` outside it (rule scoped to `backend/src/**`; `firebase/**` rules tests use the client SDK on purpose) | Unit tests on `TenantId` and path building; lint fails on each forbidden call | 2.1, 1.2 | cc:TODO |
 | 2.3 | Idempotent seed: tenants `acme` (warm, en) and `globex` (formal, pt-BR) with brand voice, tone, quota, fallback templates; one demo user each with `tenantId` claim | Seed runs twice without duplicates; emulator test reads both tenants and claims | 2.2 | cc:TODO |
 
 ## S3 — Tenancy & identity (Epic E2) · agents: `typescript-pro` (3.1), `security-engineer` (3.2, 3.3)
@@ -99,7 +99,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
 | 7.1 | [skip:tdd] Multi-stage Dockerfiles for api and firebase-emulators (Java inside the image) | Images build; non-root user | 6.6 | cc:TODO |
-| 7.2 | `docker-compose.yml`: redis, emulators, api (`deploy.replicas: 2`), traefik (timeouts coherent with the 10 s deadline); healthchecks; API not published to the host | Smoke script: responses alternate `replicaId`; stopping one replica keeps the app answering | 7.1 | cc:TODO |
+| 7.2 | `docker-compose.yml`: redis, emulators, api (`deploy.replicas: 2`), traefik (timeouts coherent with the 10 s deadline); healthchecks; API not published to the host; emulator ports not published to the host (internal network only, or 127.0.0.1) | Smoke script: responses alternate `replicaId`; stopping one replica keeps the app answering | 7.1 | cc:TODO |
 | 7.3 | [skip:tdd] Multi-stage Dockerfile for web + `web` service in compose | `docker compose up` serves `acme.localhost:3000` | 7.2, 9.1 | cc:TODO |
 
 ## S8 — Backend test suite (Epic E3) · agent: `test-automator`
@@ -137,7 +137,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 12.1 | [skip:tdd] GitHub Actions: lint, typecheck, test, depcruise, `npm audit`, gitleaks, Docker build + Trivy, E2E | CI green on main | 8.3, 10.1 | cc:TODO |
+| 12.1 | [skip:tdd] GitHub Actions: lint, typecheck, test, depcruise, `npm audit`, gitleaks, Docker build + Trivy, E2E; CI needs a JDK 21 for the emulators; `firebase-tools` (dev-only, npm audit: `tar` high) never in runtime images | CI green on main | 8.3, 10.1 | cc:TODO |
 | 12.3 | [skip:tdd] Independent CI/CD per app (design #17): Turborepo for `--affected` and `turbo prune --docker`; workflows `api.yml` and `web.yml`, each running only when its app is affected; own image per app tagged `<app>-<sha>`; the backend exports the `/v1` contract as an OpenAPI file (`backend/openapi.json`, generated and checked in CI) which is an **input of both** apps' affected detection, so a contract change runs the BFF contract test too; no shared code package between `web` and `backend`; **replaces the single 12.1 workflow**; E2E (needs both apps) runs in a third workflow `e2e.yml` triggered when either app is affected. Publishing images / real deploy → **needs authorization** | A change only in `web/` runs only `web.yml` (and vice versa); a lockfile change touching only one workspace triggers only that app; root config change triggers both CI but each CD only if its build hash changed | 12.1 | cc:TODO |
 | 12.2 | Final review of the whole repo; fixes | No critical/high findings open | 12.1, 12.3 | cc:TODO |
 

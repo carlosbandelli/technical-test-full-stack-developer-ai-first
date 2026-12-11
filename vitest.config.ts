@@ -2,8 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 // Two projects keep the fast unit suite free of infrastructure: integration tests
 // (*.int.test.*) will need the Firebase emulators and Redis, so they never run in `npm test`.
-// The integration project is legitimately empty until the first adapter task; task 2.1 removes
-// --passWithNoTests from `test:integration` and wraps it in `firebase emulators:exec`.
+// The integration project runs under `firebase emulators:exec` (see `test:integration`).
 export default defineConfig({
   test: {
     projects: [
