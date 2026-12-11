@@ -65,7 +65,8 @@
       "Bash(rm:*)",
       "Bash(git reset:*)",
       "Bash(git rebase:*)",
-      "Bash(gh repo edit:*)"
+      "Bash(gh repo edit:*)",
+      "Read(./.env.example)" 
     ],
     
     "defaultMode": "bypassPermissions"
@@ -75,7 +76,13 @@
     ],
     "deny": [
       "Read(./.env)",
-      "Read(./.env.*)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "Read(./.env.development)",
+      "Read(./.env.production)",
+      "Read(./.env.test)",
+      "Read(./**/.env)",
+      "Read(./**/.env.local)",
       "Read(./**/secrets/**)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
