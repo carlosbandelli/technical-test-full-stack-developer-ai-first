@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Smash backend after S2, S3 and S4 (hexagon per module)",
+    "title": "Smash backend after S2 to S5 (hexagon per module)",
     "output": "docs/diagramas/backend-architecture.html",
     "quality_profile": "showcase",
     "locale": "en",
@@ -10,7 +10,7 @@
       "url": "https://github.com/carlosbandelli/technical-test-full-stack-developer-ai-first.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "d144566d55f6e87d404ec2a6f6059fb9598bced3"
+      "revision": "84b4dddf6c258dbfe00a15fe7ed153e9c6e0dc43"
     }
   },
   "layout": {
@@ -19,7 +19,7 @@
     "cellH": 64,
     "gapX": 84,
     "gapY": 72,
-    "cols": 5
+    "cols": 6
   },
   "components": [
     {
@@ -138,14 +138,19 @@
     },
     {
       "id": "gemini",
-      "type": "cloud",
-      "label": "Generator port",
-      "sublabel": "Gemini adapter pending (S5)",
+      "type": "backend",
+      "label": "GeminiMessageGenerator",
+      "sublabel": "prompt v2 · schema + zod",
       "sources": [
         {
-          "path": "backend/src/modules/suggestions/application/ports/message-generator.ts",
-          "line": 1,
-          "end_line": 52
+          "path": "backend/src/modules/suggestions/adapters/out/gemini/gemini-message-generator.ts",
+          "line": 263,
+          "end_line": 391
+        },
+        {
+          "path": "backend/src/modules/suggestions/adapters/out/llm/prompt-builder.ts",
+          "line": 92,
+          "end_line": 116
         }
       ],
       "row": 0,
@@ -411,6 +416,25 @@
         172,
         64
       ]
+    },
+    {
+      "id": "geminiapi",
+      "type": "cloud",
+      "label": "Gemini API",
+      "sublabel": "Flash · no SDK retries",
+      "row": 0,
+      "col": 5,
+      "size": [
+        172,
+        64
+      ],
+      "sources": [
+        {
+          "path": "backend/src/composition/message-generator-factory.ts",
+          "line": 40,
+          "end_line": 67
+        }
+      ]
     }
   ],
   "boundaries": [
@@ -447,8 +471,7 @@
       "id": "usecase-gemini",
       "from": "usecase",
       "to": "gemini",
-      "label": "generate",
-      "variant": "dashed"
+      "label": "generate"
     },
     {
       "id": "usecase-redis",
@@ -551,13 +574,21 @@
       "to": "auth",
       "label": "verify cookie",
       "variant": "security"
+    },
+    {
+      "id": "gemini-api",
+      "from": "gemini",
+      "to": "geminiapi",
+      "label": "generateContent",
+      "variant": "security"
     }
   ],
   "cards": [
     {
       "dot": "emerald",
-      "title": "Built (S2, S3, S4)",
+      "title": "Built (S2 to S5)",
       "items": [
+        "Gemini adapter with data-only prompt",
         "Session cookie auth bound to the tenant claim",
         "SuggestMessages with single-flight",
         "POST /v1/suggestions adapter",
@@ -569,10 +600,10 @@
       "dot": "amber",
       "title": "Pending (dashed)",
       "items": [
-        "Gemini adapter (S5)",
         "Redis cache and quota (6.2)",
         "History repository (6.4)",
-        "Wiring in buildApp (6.6)"
+        "Wiring in buildApp (6.6)",
+        "cockatiel resilience (6.1)"
       ]
     },
     {
