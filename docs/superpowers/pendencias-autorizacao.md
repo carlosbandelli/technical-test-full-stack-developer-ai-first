@@ -15,6 +15,7 @@ Formato: `- [ ] AAAA-MM-DD · Task · o que precisa ser autorizado · por quê �
 
 - [ ] 2026-12-10 · 1.4 · Instalar o gitleaks (`winget install Gitleaks.Gitleaks`) · o download do binário pelo Claude foi negado pelas permissões · scan e prova de defeito da 1.4
 - [ ] 2026-12-10 · 12.3 · Publicar imagens por app (GHCR ou outro registry) e qualquer deploy real · ação externa · CD independente api/web (design #17)
+- [ ] 2026-12-11 · 2.2 · Acrescentar ao seu `.env` as linhas `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080` e `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` (ver `.env.example`) · o Claude não lê nem escreve o `.env`; com o projeto `demo-smash` o backend não sobe sem elas · `npm run dev` local
 
 ## Resolvidas
 

@@ -2,10 +2,10 @@ import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { err, ok } from '../../../../shared/kernel/index.js';
+import type { TenantContext } from '../../../../shared/kernel/index.js';
 import type { SuggestMessagesOutput } from '../../../application/suggest-messages-dto.js';
 import { makeInput } from '../../../application/testing/fakes.js';
 import { HttpError } from '../../../../shared/platform/http-error.js';
-import type { TenantContext } from '../../../../shared/platform/tenant-context.js';
 import { suggestionsRoutes } from './suggestions-routes.js';
 
 const OUTPUT: SuggestMessagesOutput = {

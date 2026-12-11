@@ -3,7 +3,18 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
 import { loadConfig } from './modules/shared/platform/config.js';
 
-const config = loadConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent', REPLICA_ID: 'replica-a' });
+// demo- project (the default) must come with the emulator hosts, see config.ts.
+const EMULATORS = {
+  FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
+  FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
+};
+
+const config = loadConfig({
+  ...EMULATORS,
+  NODE_ENV: 'test',
+  LOG_LEVEL: 'silent',
+  REPLICA_ID: 'replica-a',
+});
 
 const apps: FastifyInstance[] = [];
 async function build(deps: Partial<Parameters<typeof buildApp>[0]> = {}) {
@@ -82,7 +93,7 @@ describe('buildApp', () => {
   });
 
   it('boots with a blank GEMINI_API_KEY', async () => {
-    const blank = loadConfig({ GEMINI_API_KEY: '', LOG_LEVEL: 'silent' });
+    const blank = loadConfig({ ...EMULATORS, GEMINI_API_KEY: '', LOG_LEVEL: 'silent' });
     const app = await build({ config: blank });
 
     expect((await app.inject({ url: '/health/live' })).statusCode).toBe(200);
@@ -90,6 +101,7 @@ describe('buildApp', () => {
 
   describe('logging', () => {
     const logConfig = loadConfig({
+      ...EMULATORS,
       NODE_ENV: 'test',
       LOG_LEVEL: 'info',
       REPLICA_ID: 'replica-a',

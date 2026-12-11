@@ -51,3 +51,14 @@ describe('TenantId', () => {
     expect(Object.isFrozen(a.value)).toBe(true);
   });
 });
+
+describe('TenantId branding', () => {
+  it('does not accept a structurally-shaped fake at compile time', () => {
+    const fake = { value: 'a/b', equals: () => true };
+    /* eslint-disable @typescript-eslint/no-unsafe-class-instance-assignment -- the lint rule flags the very misuse this proves the compiler rejects */
+    // @ts-expect-error a plain object is not a TenantId: the private brand makes it nominal
+    const asTenantId: TenantId = fake;
+    /* eslint-enable @typescript-eslint/no-unsafe-class-instance-assignment */
+    expect(asTenantId.value).toBe('a/b');
+  });
+});

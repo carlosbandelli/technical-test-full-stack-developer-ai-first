@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import { err, ok } from '../../../../shared/kernel/index.js';
-import type { Result, ValidationError } from '../../../../shared/kernel/index.js';
+import type { Result, TenantContext, ValidationError } from '../../../../shared/kernel/index.js';
 import { Locale, Occasion, Relationship } from '../../../domain/index.js';
 import type { SuggestMessagesInput } from '../../../application/suggest-messages-dto.js';
-import type { TenantContext } from '../../../../shared/platform/tenant-context.js';
 
 // The schema only checks the outer shape. The value objects own the rules (kinds, label length,
 // forbidden characters), so they are not duplicated here and cannot drift. Unknown keys such as a

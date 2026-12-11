@@ -8,3 +8,4 @@ export { systemClock } from './clock.js';
 export type { Clock } from './clock.js';
 export { randomUuidGenerator } from './id-generator.js';
 export type { IdGenerator } from './id-generator.js';
+export type { TenantContext } from './tenant-context.js';

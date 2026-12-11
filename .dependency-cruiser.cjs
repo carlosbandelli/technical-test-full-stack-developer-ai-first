@@ -257,6 +257,12 @@ module.exports = {
     // architecture test).
     // Never walk into node_modules: we only care that a package is imported, not its internals.
     doNotFollow: { path: 'node_modules' },
+    // Packages with subpath exports (firebase-admin/app, firebase-admin/firestore) resolve only
+    // with explicit conditions; without them every such import is reported as unresolvable.
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['import', 'require', 'node', 'default', 'types'],
+    },
     moduleSystems: ['es6', 'cjs'],
     tsPreCompilationDeps: true,
   },

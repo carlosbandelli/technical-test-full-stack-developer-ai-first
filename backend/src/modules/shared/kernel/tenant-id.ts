@@ -8,6 +8,10 @@ import type { ValidationError } from './validation-error.js';
 const TENANT_ID_PATTERN = /^[a-z0-9-]{1,40}$/;
 
 export class TenantId {
+  // A real private field makes the type nominal: an object that merely has `value` and `equals`
+  // does not type-check as a TenantId, so only create() (which validates) can produce one.
+  readonly #brand = 'TenantId';
+
   private constructor(readonly value: string) {
     Object.freeze(this);
   }
@@ -21,6 +25,7 @@ export class TenantId {
   }
 
   equals(other: TenantId): boolean {
-    return this.value === other.value;
+    // `#brand in` also rejects a lookalike that slipped through a cast.
+    return #brand in other && this.value === other.value;
   }
 }

@@ -2,6 +2,7 @@ import eslint from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import prettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
+import tenantIsolation from './eslint.tenant-isolation.cjs';
 
 export default defineConfig(
   {
@@ -39,5 +40,6 @@ export default defineConfig(
     files: ['**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],
   },
+  ...tenantIsolation,
   prettier,
 );
