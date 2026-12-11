@@ -71,6 +71,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 | 4.2 | `FallbackProvider` port inside `suggestions` (no separate module) with default templates in code | Tests: every occasion/relationship/locale has a fallback | 4.1 | cc:done |
 | 4.5 | Firestore adapter for tenant fallback templates (tenant templates first, code defaults second) | Contract test fake × emulator | 4.2, 2.3 | cc:TODO |
 | 4.3 | `SuggestMessages` use case with ports `MessageGenerator`, `SuggestionCache`, `SuggestionHistoryRepository`, `UsageQuota`; `source: llm \| cache \| fallback` | Use case tests with fakes for every source path | 4.1, 4.2 | cc:done |
+| 4.6 | Single-flight per replica in `SuggestMessages` (design #16a): concurrent identical requests (same cache key) share one generation; followers consume no quota/tokens and answer `source: "cache"` (or `"fallback"`); `regenerate` excluded; entry removed when settled | Fake tests: N concurrent misses → 1 generator call, 1 quota unit; different keys run in parallel; leader failure → all get fallback; next request after settle generates again | 4.3 | cc:TODO |
 | 4.4 | HTTP adapter `POST /v1/suggestions`: zod schema, mapper, error envelope `{ requestId, error: { code, message } }`, body size limit; tested with a fake auth plugin injecting `TenantContext` | `inject()` tests: 200, 400 `VALIDATION_ERROR`; no stack in errors | 4.3 | cc:TODO |
 
 ## S5 — Gemini adapter (Epic E2) · agent: `llm-architect`
@@ -90,7 +91,8 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 | 6.3 | [feature:security] Rate limit `@fastify/rate-limit` + Redis store: per IP in `onRequest`; 60/min per tenant + 10/min per user in `preHandler` after auth; `skipOnError: true`; 429 `RATE_LIMITED` / `QUOTA_EXCEEDED` with `Retry-After` | Tests hit both limits | 6.2, 3.3 | cc:TODO |
 | 6.4 | `FirestoreSuggestionHistoryRepository` (tokens, latency, promptVersion, userId); history failure logged, not fatal; structured metric logs (`fallback_total{reason}`, `circuit_state`, ...) | Emulator test; failure-path test | 4.3, 2.2 | cc:TODO |
 | 6.5 | [feature:security] `GET /health/ready` = process state only (booted, not shutting down; dependency status in the body), graceful shutdown on SIGTERM, `@fastify/helmet`; no CORS (browser never calls the API) | Tests: ready stays 200 with Redis down; 503 during shutdown | 6.2 | cc:TODO |
-| 6.6 | Composition root `main.ts`: real adapters + cockatiel + `LLM_PROVIDER`; `DisabledMessageGenerator` when no Gemini key | `inject()` end-to-end test (emulators + Redis + mocked Gemini); no key → `source: "fallback"` | 6.1, 6.2, 6.3, 6.4, 6.5, 3.3, 4.5, 5.3 | cc:TODO |
+| 6.7 | Distributed lock (design #16b): `GenerationLock` port in `suggestions/application` + `RedisGenerationLock` (`SET NX PX` with token, TTL = 10 s deadline, release by Lua compare-and-delete); lock wraps the single-flight leader's whole miss path (acquired **before** the cache re-read and quota consumption, so losers never consume quota); losers poll the cache up to ~3 s then generate anyway (accepted: generations slower than that may repeat across replicas); Redis down → no lock (fail-open) | Use case tests with fakes (winner/loser/timeout/lock error) + Testcontainers Redis: 2 use case instances, same key → 1 generator call | 6.2, 4.6 | cc:TODO |
+| 6.6 | Composition root `main.ts`: real adapters + cockatiel + `LLM_PROVIDER`; `DisabledMessageGenerator` when no Gemini key; **one `SuggestMessages` instance per process** (single-flight state lives in it) | `inject()` end-to-end test (emulators + Redis + mocked Gemini); no key → `source: "fallback"`; 2 concurrent identical `inject()` requests → 1 generator call | 6.1, 6.2, 6.3, 6.4, 6.5, 6.7, 3.3, 4.5, 5.3 | cc:TODO |
 
 ## S7 — Docker, Traefik & replicas (Epic E3) · agent: `docker-expert`
 
@@ -136,7 +138,8 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
 | 12.1 | [skip:tdd] GitHub Actions: lint, typecheck, test, depcruise, `npm audit`, gitleaks, Docker build + Trivy, E2E | CI green on main | 8.3, 10.1 | cc:TODO |
-| 12.2 | Final review of the whole repo; fixes | No critical/high findings open | 12.1 | cc:TODO |
+| 12.3 | [skip:tdd] Independent CI/CD per app (design #17): Turborepo for `--affected` and `turbo prune --docker`; workflows `api.yml` and `web.yml`, each running only when its app is affected; own image per app tagged `<app>-<sha>`; the backend exports the `/v1` contract as an OpenAPI file (`backend/openapi.json`, generated and checked in CI) which is an **input of both** apps' affected detection, so a contract change runs the BFF contract test too; no shared code package between `web` and `backend`; **replaces the single 12.1 workflow**; E2E (needs both apps) runs in a third workflow `e2e.yml` triggered when either app is affected. Publishing images / real deploy → **needs authorization** | A change only in `web/` runs only `web.yml` (and vice versa); a lockfile change touching only one workspace triggers only that app; root config change triggers both CI but each CD only if its build hash changed | 12.1 | cc:TODO |
+| 12.2 | Final review of the whole repo; fixes | No critical/high findings open | 12.1, 12.3 | cc:TODO |
 
 ## S13 — Docs & delivery (Epic E5) · agent: `technical-writer`; diagrams with archify
 

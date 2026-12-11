@@ -50,6 +50,10 @@ Read and report only: never edit files, commit, push or move board cards.
   on transient errors (timeout, 429, 500, 503).
 - Redis failures are fail-open (no cache, `skipOnError`), never a 5xx.
 - `/health/ready` does not depend on Redis/Firestore availability.
+- **Concurrency (design #16)**: on a cache miss, concurrent identical requests must not each call the LLM (cache
+  stampede): single-flight per replica + distributed Redis lock. For any new cache, quota, counter or
+  read-then-write path, ask "what happens with N concurrent requests and 2 replicas?" (duplicated work, lost
+  updates, quota overshoot) and report it if the diff does not answer.
 
 ### Security and secrets (blocking)
 
