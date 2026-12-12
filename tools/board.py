@@ -180,7 +180,7 @@ def follow_parents(data: dict, story_id: str) -> None:
     if story.get("status") != target:
         set_status(story, target)
         if target == "Done":
-            sh("gh", "issue", "close", str(story["number"]), "--repo", REPO)
+            close_issue(story["number"])
     epic_id = story["epic"]
     epic = data["epics"][epic_id]
     s_status = {s.get("status", "Todo") for s in data["stories"].values() if s["epic"] == epic_id}
@@ -188,7 +188,15 @@ def follow_parents(data: dict, story_id: str) -> None:
     if epic.get("status") != e_target:
         set_status(epic, e_target)
         if e_target == "Done":
-            sh("gh", "issue", "close", str(epic["number"]), "--repo", REPO)
+            close_issue(epic["number"])
+
+
+def close_issue(number: int) -> None:
+    # The Project's own workflow may already have closed the issue when its status became Done;
+    # closing twice is not an error worth aborting the board update for.
+    state = sh("gh", "issue", "view", str(number), "--repo", REPO, "--json", "state", "--jq", ".state")
+    if state != "CLOSED":
+        sh("gh", "issue", "close", str(number), "--repo", REPO)
 
 
 def move(task_id: str, status: str, data: dict | None = None) -> None:
@@ -199,7 +207,7 @@ def move(task_id: str, status: str, data: dict | None = None) -> None:
     entry = data["tasks"][task_id]
     set_status(entry, status)
     if status == "Done":
-        sh("gh", "issue", "close", str(entry["number"]), "--repo", REPO)
+        close_issue(entry["number"])
     follow_parents(data, entry["story"])
     if own:
         save_map(data)
