@@ -72,6 +72,8 @@ tenants/{tenantId}/fallbackTemplates/{id}  occasion, relationship, locale, texts
 - `eslint.tenant-isolation.cjs`: `tenant-isolation/no-raw-firestore` (raw `collection/doc/batch/parent/...`
   forbidden in `backend/src`, cannot be disabled by comment) and `no-dynamic-firebase-admin`.
 - `.dependency-cruiser.cjs`: layer and module-boundary rules, with fixtures in `tools/depcruise-fixtures/`.
+- `backend/src/stateless.int.test.ts`: two replicas (own buildApp + container each) on one Redis prove sessions,
+  quota, rate limits, cache and the generation lock live in shared state, not in process memory.
 - `npm test` = unit only (no Java); `npm run test:integration` runs inside `firebase emulators:exec`.
 
 ## Not built yet
