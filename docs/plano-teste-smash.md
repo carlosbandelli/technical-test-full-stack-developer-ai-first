@@ -225,7 +225,7 @@ Traefik (load balancer)
 ```text
 tenants/{tenantId}                          ← nome, status, brandVoice, defaultTone, defaultLocale, monthlyQuota
 tenants/{tenantId}/fallbackTemplates/{id}   ← occasion, relationship, locale, text
-tenants/{tenantId}/suggestionRequests/{id}  ← occasion, relationship, source, suggestions, inputTokens,
+tenants/{tenantId}/suggestionRequests/{id}  ← occasion, relationship, locale, source, suggestions, inputTokens,
                                                outputTokens, latencyMs, promptVersion, userId, createdAt
 ```
 

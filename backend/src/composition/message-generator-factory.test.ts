@@ -19,7 +19,7 @@ import { ResilientMessageGenerator } from '../modules/suggestions/adapters/out/g
 import { ConfigError, loadConfig } from '../modules/shared/platform/config.js';
 import { createMessageGenerator } from './message-generator-factory.js';
 
-const logger = { warn: vi.fn(), error: vi.fn() };
+const logger = { warn: vi.fn(), error: vi.fn(), info: vi.fn() };
 const replicaId = 'replica-1';
 const baseEnv = {
   FIRESTORE_EMULATOR_HOST: 'localhost:8080',
@@ -50,7 +50,10 @@ describe('createMessageGenerator', () => {
 
   it('warns once, without key material, that every request will be served from fallback', () => {
     const warn = vi.fn();
-    createMessageGenerator(loadConfig(baseEnv), { logger: { warn, error: vi.fn() }, replicaId });
+    createMessageGenerator(loadConfig(baseEnv), {
+      logger: { warn, error: vi.fn(), info: vi.fn() },
+      replicaId,
+    });
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(
       'LLM disabled: no GEMINI_API_KEY; every request is served from fallback',
@@ -67,20 +70,24 @@ describe('createMessageGenerator', () => {
   });
 
   it('wraps Gemini in the resilience policy: an auth-failing provider opens the circuit and logs the state', async () => {
-    const warn = vi.fn();
+    const info = vi.fn();
     const generateContent = vi.fn(() =>
       Promise.reject(Object.assign(new Error('denied'), { status: 403 })),
     );
     const config = loadConfig({ ...baseEnv, GEMINI_API_KEY: 'test-key' });
     const generator = createMessageGenerator(config, {
-      logger: { warn, error: vi.fn() },
+      logger: { warn: vi.fn(), error: vi.fn(), info },
       replicaId,
       resilience: { breakerMinimumCalls: 4 },
       createModels: () => ({ generateContent }),
     });
     // resilience override: the circuit opens after 4 failed calls instead of 10.
     for (let i = 0; i < 4; i += 1) await generator.generate(contractRequest());
-    expect(warn).toHaveBeenCalledWith('circuit_state', { state: 'open', replicaId });
+    expect(info).toHaveBeenCalledWith('metric', {
+      metric: 'circuit_state',
+      state: 'open',
+      replicaId,
+    });
     expect(await generator.generate(contractRequest())).toEqual({
       ok: false,
       error: { reason: 'circuit_open' },

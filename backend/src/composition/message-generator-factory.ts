@@ -15,7 +15,10 @@ import { DisabledMessageGenerator } from '../modules/suggestions/adapters/out/ll
 import type { AppConfig } from '../modules/shared/platform/config.js';
 
 export interface MessageGeneratorDeps {
-  readonly logger: GeminiLogger;
+  // `info` carries metric lines (same `info('metric', {...})` shape as LogUseCaseEvents).
+  readonly logger: GeminiLogger & {
+    info(event: string, fields: Readonly<Record<string, string>>): void;
+  };
   // Tagged on the circuit_state log: the breaker is per replica, so the state is only meaningful
   // with the replica it belongs to.
   readonly replicaId: string;
@@ -79,7 +82,11 @@ export function createMessageGenerator(
         inner: gemini,
         ...(deps.resilience === undefined ? {} : { config: deps.resilience }),
         onCircuitStateChange: (state) => {
-          deps.logger.warn('circuit_state', { state, replicaId: deps.replicaId });
+          deps.logger.info('metric', {
+            metric: 'circuit_state',
+            state,
+            replicaId: deps.replicaId,
+          });
         },
       });
     }
