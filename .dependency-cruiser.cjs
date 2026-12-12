@@ -190,6 +190,24 @@ module.exports = {
       },
     },
     {
+      name: 'feature-components-presentational',
+      comment:
+        'Container/Presentational split: features/<name>/components are pure presentation (props in, ' +
+        'events out). Data access (hooks/, api.ts) is wired by the container in hooks/ and index.ts; a ' +
+        'component that imports them cannot be tested or reused without the data layer.',
+      severity: 'error',
+      from: { path: '^web/src/features/[^/]+/components/' },
+      to: {
+        path: [
+          '^web/src/features/[^/]+/(hooks/|api(/|\\.[cm]?[jt]sx?$))',
+          // The data-fetching client: a component receives data through props, never fetches.
+          '^web/src/shared/lib/api-client/',
+          // Another feature's index.ts re-exports its hooks; components compose through props.
+          '^web/src/features/[^/]+/index\\.tsx?$',
+        ],
+      },
+    },
+    {
       name: 'web-no-backend',
       comment:
         'The web app and the backend only meet over HTTP; sharing code by import would couple the ' +
@@ -241,7 +259,7 @@ module.exports = {
           '^backend/src/(scripts|composition)/',
           // Next.js loads these by file convention, nothing imports them.
           '^web/src/app/.*(page|layout|route|loading|error|not-found|template)\\.tsx?$',
-          '^web/src/(middleware|instrumentation)\\.ts$',
+          '^web/src/(middleware|proxy|instrumentation)\\.ts$',
         ],
       },
       to: {},

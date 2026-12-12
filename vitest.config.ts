@@ -1,3 +1,4 @@
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 // Two projects keep the fast unit suite free of infrastructure: integration tests
@@ -9,8 +10,20 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['{backend,web}/src/**/*.test.{ts,tsx}', 'tools/**/*.test.ts'],
+          include: ['{backend,web}/src/**/*.test.ts', 'tools/**/*.test.ts'],
           exclude: ['**/node_modules/**', '**/*.int.test.{ts,tsx}'],
+        },
+      },
+      {
+        // Component tests need a DOM and the JSX transform; kept apart so backend and logic
+        // tests stay on the fast node environment. Run together with `unit` by `npm test`.
+        plugins: [react()],
+        test: {
+          name: 'unit-web',
+          environment: 'jsdom',
+          include: ['web/src/**/*.test.tsx'],
+          exclude: ['**/node_modules/**', '**/*.int.test.tsx'],
+          setupFiles: ['web/vitest.setup.ts'],
         },
       },
       {

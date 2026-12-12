@@ -1,5 +1,6 @@
 import eslint from '@eslint/js';
 import { defineConfig } from 'eslint/config';
+import nextCoreWebVitals from 'eslint-config-next/core-web-vitals';
 import prettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
 import tenantIsolation from './eslint.tenant-isolation.cjs';
@@ -43,7 +44,7 @@ export default defineConfig(
   {
     // Operational scripts (smoke tests) run on plain Node 22 outside any tsconfig; declare the
     // few globals they use instead of pulling in a `globals` dependency.
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'web/scripts/**/*.mjs'],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: {
       globals: {
@@ -53,6 +54,13 @@ export default defineConfig(
         setTimeout: 'readonly',
       },
     },
+  },
+  {
+    // Next.js rules (react, react-hooks, @next/next, a11y basics) for the web workspace only, so the
+    // backend keeps its plain typescript-eslint rule set.
+    files: ['web/**/*.{ts,tsx,js,mjs}'],
+    extends: [nextCoreWebVitals],
+    settings: { next: { rootDir: 'web' } },
   },
   ...tenantIsolation,
   prettier,
