@@ -23,6 +23,7 @@ Firebase emulators run in a container with the `demo-smash` project id.
 - [Screenshots](#screenshots)
 - [Architecture](#architecture)
 - [Key decisions and trade-offs](#key-decisions-and-trade-offs)
+- [Cost and caching](#cost-and-caching)
 - [Testing](#testing)
 - [API contract](#api-contract)
 - [Environment variables](#environment-variables)
@@ -589,6 +590,32 @@ below are the ones the repository records.
 > TODO (author): describe in your own words how you used AI in this project. Cover what you decided before any
 > code was generated, what you reviewed or corrected, where the AI was wrong, and what you would do differently.
 > Keep it short and honest.
+
+## Cost and caching
+
+Caching **is** implemented, because the same occasion, relationship and locale for the same tenant is a very
+common request and the answer does not need to be unique every time.
+
+What keeps the Gemini bill down in this code:
+
+- **Redis cache-aside, TTL 1 h**, keyed by tenant, prompt version and tenant config version. A repeated request
+  costs no model call and no quota. Only "Regenerate" skips the cache on purpose.
+- **Single-flight per replica plus a Redis generation lock**: N identical concurrent requests across the replicas
+  produce one model call, not N.
+- **Small, cheap model and bounded output**: `gemini-2.5-flash` (configurable with `GEMINI_MODEL`),
+  `thinkingBudget: 0`, `maxOutputTokens: 1024`, and a JSON response schema asking for only 2 or 3 short messages.
+- **Per-tenant monthly quota and rate limits** (per IP, per tenant, per user), so one tenant or one script cannot
+  run up the bill. A request answered by the fallback gives its quota unit back.
+- **Fallback instead of retry storms**: retries are bounded with backoff and jitter, the circuit breaker stops
+  calling a failing provider, and when the time budget is nearly spent the API answers with the tenant's templates
+  without calling the model.
+
+What I would add in production:
+
+- Track tokens and cost per tenant (metrics and alerts) and tune quotas from real usage.
+- Pre-generate and cache the most common occasion/relationship/locale combinations per tenant.
+- Use Gemini context caching for the fixed part of the prompt (system instructions and brand voice) if it grows.
+- Use the cheapest model that passes a quality evaluation, and a larger one only when needed.
 
 ## What I would do next
 
