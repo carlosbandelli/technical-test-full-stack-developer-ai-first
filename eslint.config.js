@@ -40,6 +40,20 @@ export default defineConfig(
     files: ['**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],
   },
+  {
+    // Operational scripts (smoke tests) run on plain Node 22 outside any tsconfig; declare the
+    // few globals they use instead of pulling in a `globals` dependency.
+    files: ['scripts/**/*.mjs'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: {
+      globals: {
+        console: 'readonly',
+        process: 'readonly',
+        fetch: 'readonly',
+        setTimeout: 'readonly',
+      },
+    },
+  },
   ...tenantIsolation,
   prettier,
 );
