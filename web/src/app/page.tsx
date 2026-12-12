@@ -1,5 +1,6 @@
 import { headers } from 'next/headers';
 import { AuthHeading, LoginContainer, LogoutContainer } from '../features/auth';
+import { SuggestionsContainer } from '../features/suggestions';
 import { tenantSlugFromHost } from '../shared/lib/tenant-slug';
 import { hasSessionHint } from '../shared/session/has-session-hint';
 
@@ -29,13 +30,7 @@ export default async function HomePage() {
         {tenant === undefined ? 'Gift message suggestions' : `Gift messages for ${tenant}`}
       </AuthHeading>
       <LogoutContainer />
-      {/* Task 9.4 mounts the suggestions feature here. */}
-      <section aria-labelledby="suggestions-heading">
-        <h2 id="suggestions-heading" className="visually-hidden">
-          Suggestions
-        </h2>
-        <p>Suggestions will appear here.</p>
-      </section>
+      <SuggestionsContainer />
     </main>
   );
 }

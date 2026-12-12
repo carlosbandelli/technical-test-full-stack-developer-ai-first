@@ -7,6 +7,7 @@
     "vitest.config.ts",
     "tools/architecture.test.ts",
     "tools/tenant-isolation-lint.test.ts",
+    "tools/suggestions-lists-drift.test.ts",
     "firebase/**/*.ts"
   ]
 }

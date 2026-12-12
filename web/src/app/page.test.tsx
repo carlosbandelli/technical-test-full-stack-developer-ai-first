@@ -17,6 +17,9 @@ vi.mock('../features/auth', () => ({
   LoginContainer: () => <form aria-label="Sign in" />,
   LogoutContainer: () => <button type="button">Sign out</button>,
 }));
+vi.mock('../features/suggestions', () => ({
+  SuggestionsContainer: () => <form aria-label="Suggestion request" />,
+}));
 
 const { default: HomePage } = await import('./page');
 
@@ -32,6 +35,8 @@ describe('HomePage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in to acme' })).toBeInTheDocument();
     expect(screen.getByRole('form', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+    // Signed-out visitors never get the suggestions UI.
+    expect(screen.queryByRole('form', { name: 'Suggestion request' })).not.toBeInTheDocument();
   });
 
   it('falls back to a plain heading without a subdomain', async () => {
@@ -47,7 +52,7 @@ describe('HomePage', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('globex');
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Suggestions' })).toBeInTheDocument();
+    expect(screen.getByRole('form', { name: 'Suggestion request' })).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Sign in' })).not.toBeInTheDocument();
   });
 });

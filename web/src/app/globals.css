@@ -93,3 +93,43 @@ input[aria-invalid='true'] {
   min-height: 1.5rem; /* reserved so the layout does not jump when the message appears */
   color: #b00020;
 }
+
+select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  border: 1px solid #595959;
+  border-radius: 0.375rem;
+  background: #fff;
+}
+
+/* A gap between stacked sections; the form and results share one column at every width. */
+.page > * + * {
+  margin-top: 1.5rem;
+}
+
+.suggestions {
+  display: grid;
+  gap: 1rem;
+  padding-left: 1.5rem;
+}
+
+.suggestions li {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Long unbroken strings (URLs, German compounds) must wrap instead of forcing horizontal scroll at 375 px. */
+.suggestion-text,
+.notice {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  padding: 0.75rem;
+  background: #fff4d6;
+  border: 1px solid #7a5b00;
+  border-radius: 0.375rem;
+}

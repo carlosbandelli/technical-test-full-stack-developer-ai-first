@@ -117,7 +117,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 | 9.1 | Next.js App Router, feature-based structure (`app/`, `features/`, `shared/`), `shared/lib/api-client`, CSP | Build + lint + typecheck green; depcruise rules with fixtures: `features/*/components` never import `hooks/` or `api.ts`; `app/` (outside `app/api`) imports features only via `index.ts` | 1.1 | cc:done |
 | 9.2 | [feature:security] BFF Route Handlers: `api/auth/session`, `api/auth/logout`, `api/suggestions`; host-only httpOnly SameSite=Lax cookie, `Secure` by env; `Origin` check; forwards `X-Forwarded-Host`; 15 s timeout + friendly error; BFF clears its cookie on logout whatever the API answers; handles 401 `RECENT_SIGN_IN_REQUIRED`; BFF overwrites (not appends) X-Forwarded-For with the browser's IP | Route handler tests (API mocked); depcruise rule with fixture: the server API client is importable only from `web/src/app/api/**` (+ `import 'server-only'`) | 9.1, 3.2 | cc:done |
 | 9.3 | [feature:a11y] `auth` feature: login per subdomain with Firebase client SDK (emulator), container hook + presentational form | Component + hook tests | 9.2 | cc:done |
-| 9.4 | [feature:a11y] `suggestions` feature: form (lists + Other, locale), list, loading/success/error, Regenerate, copy, fallback notice; works at 375 px | Component + hook tests; manual check at 375 px | 9.2 | cc:TODO |
+| 9.4 | [feature:a11y] `suggestions` feature: form (lists + Other, locale), list, loading/success/error, Regenerate, copy, fallback notice; works at 375 px | Component + hook tests; manual check at 375 px | 9.2 | cc:done |
 
 ## S10 — Frontend tests, E2E & accessibility (Epic E4) · agents: `test-automator`, `accessibility-tester`
 
