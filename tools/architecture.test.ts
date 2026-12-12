@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cruise } from 'dependency-cruiser';
@@ -83,6 +84,7 @@ describe('architecture rules (dependency-cruiser)', () => {
     const expected = [
       `adapters-in-not-out | ${B}/alpha/adapters/in/controller.ts -> ${B}/alpha/adapters/out/repo.ts`,
       `adapters-out-only-ports | ${B}/alpha/adapters/out/uses-service.ts -> ${B}/alpha/application/use-case.ts`,
+      'bff-server-only-from-route-handlers | web/src/features/a/uses-server.ts -> web/src/shared/server/api-client.ts',
       `composition-root-only | backend/src/util.ts -> ${B}/beta/domain/secret.ts`,
       `core-is-pure | ${B}/alpha/application/imports-npm-cockatiel.ts -> cockatiel`,
       `core-is-pure | ${B}/alpha/application/imports-npm-fastify-cors.ts -> @fastify/cors`,
@@ -141,4 +143,58 @@ describe('architecture rules (dependency-cruiser)', () => {
     // Two full cruises of a growing tree: the 5 s default is too tight and flaked once Redis
     // adapters landed.
   }, 30_000);
+});
+
+// Every module that holds server secrets or the API client must start with `import 'server-only'`,
+// which turns an import from a client component into a build error. depcruise cannot see this
+// (it is a side-effect import of a package), so it is checked here.
+const SERVER_ONLY_IMPORT = /^import 'server-only';$/;
+
+/** True when the first statement (ignoring blank lines and comments) is `import 'server-only'`. */
+export function startsWithServerOnly(source: string): boolean {
+  let inBlock = false;
+  for (const raw of source.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (inBlock) {
+      inBlock = !line.includes('*/');
+      continue;
+    }
+    if (line === '' || line.startsWith('//')) continue;
+    if (line.startsWith('/*')) {
+      inBlock = !line.includes('*/');
+      continue;
+    }
+    return SERVER_ONLY_IMPORT.test(line);
+  }
+  return false;
+}
+
+function serverModules(dir: string): string[] {
+  return readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) return entry.name === 'testing' ? [] : serverModules(rel);
+    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [rel] : [];
+  });
+}
+
+describe("import 'server-only' gate", () => {
+  it('recognises the guard and its absence', () => {
+    expect(startsWithServerOnly("import 'server-only';\nimport x from 'y';")).toBe(true);
+    expect(startsWithServerOnly("// why\n\nimport 'server-only';")).toBe(true);
+    expect(startsWithServerOnly("import x from 'y';\nimport 'server-only';")).toBe(false);
+    expect(startsWithServerOnly('export const a = 1;')).toBe(false);
+    expect(startsWithServerOnly('')).toBe(false);
+  });
+
+  it('is the first statement of every server-only module', () => {
+    const files = [
+      ...serverModules('web/src/shared/server'),
+      'web/src/shared/config/server-env.ts',
+    ];
+    expect(files.length).toBeGreaterThan(5);
+    const missing = files.filter(
+      (f) => !startsWithServerOnly(readFileSync(path.join(root, f), 'utf8')),
+    );
+    expect(missing).toEqual([]);
+  });
 });

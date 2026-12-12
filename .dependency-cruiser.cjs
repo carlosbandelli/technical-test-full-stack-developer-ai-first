@@ -208,6 +208,19 @@ module.exports = {
       },
     },
     {
+      name: 'bff-server-only-from-route-handlers',
+      comment:
+        'web/src/shared/server holds the API client, the session credential handling and the ' +
+        'forwarded-header logic of the BFF. Only the Route Handlers under web/src/app/api (and the ' +
+        'server module itself, tests included) may import it: anything else, a component or a ' +
+        'feature, would pull the API URL and the session cookie into code that can reach the ' +
+        "browser bundle. Every module there also starts with import 'server-only', so the Next.js " +
+        'build rejects a client import even if this rule were bypassed.',
+      severity: 'error',
+      from: { path: '^web/src/', pathNot: ['^web/src/app/api/', '^web/src/shared/server/'] },
+      to: { path: '^web/src/shared/server/' },
+    },
+    {
       name: 'web-no-backend',
       comment:
         'The web app and the backend only meet over HTTP; sharing code by import would couple the ' +
