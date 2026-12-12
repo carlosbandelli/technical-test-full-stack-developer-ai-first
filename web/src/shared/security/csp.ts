@@ -11,6 +11,12 @@ export interface CspOptions {
   authEmulatorUrl?: string | undefined;
   /** NODE_ENV=production: an emulator URL is then ignored (a leftover dev variable must not widen the policy). */
   isProduction?: boolean | undefined;
+  /**
+   * Explicit opt-in (NEXT_PUBLIC_ALLOW_AUTH_EMULATOR=true) that lets the emulator URL count even
+   * when isProduction is true. Only for the local Docker demo, which runs a production build
+   * against emulators. Defaults to off, so a stray dev variable still cannot widen a real policy.
+   */
+  allowEmulatorInProduction?: boolean | undefined;
 }
 
 // The only hosts the Firebase Auth web SDK needs for email/password sign-in (sign-in and the ID
@@ -40,9 +46,17 @@ function originOf(url: string | undefined): string | undefined {
  *
  * `connect-src 'self'` is the point of the BFF: the browser only ever calls its own origin.
  */
-export function buildCsp({ nonce, isDev, authEmulatorUrl, isProduction }: CspOptions): string {
+export function buildCsp({
+  nonce,
+  isDev,
+  authEmulatorUrl,
+  isProduction,
+  allowEmulatorInProduction,
+}: CspOptions): string {
   const emulatorConfigured =
-    isProduction !== true && authEmulatorUrl !== undefined && authEmulatorUrl !== '';
+    (isProduction !== true || allowEmulatorInProduction === true) &&
+    authEmulatorUrl !== undefined &&
+    authEmulatorUrl !== '';
   const extraConnect = emulatorConfigured
     ? [originOf(authEmulatorUrl)].filter((origin) => origin !== undefined)
     : FIREBASE_AUTH_HOSTS;

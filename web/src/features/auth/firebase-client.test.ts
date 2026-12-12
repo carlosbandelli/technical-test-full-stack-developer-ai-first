@@ -15,6 +15,7 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_FIREBASE_API_KEY', '');
   vi.stubEnv('NEXT_PUBLIC_FIREBASE_PROJECT_ID', '');
   vi.stubEnv('NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL', '');
+  vi.stubEnv('NEXT_PUBLIC_ALLOW_AUTH_EMULATOR', '');
 });
 
 const load = async () => (await import('./firebase-client')).getFirebaseAuth;
@@ -72,5 +73,24 @@ describe('getFirebaseAuth', () => {
     expect(() => getFirebaseAuth()).toThrow(/production/i);
     expect(initializeApp).not.toHaveBeenCalled();
     expect(connectAuthEmulator).not.toHaveBeenCalled();
+  });
+
+  it('connects to the emulator in production only with the explicit opt-in flag', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_ALLOW_AUTH_EMULATOR', 'true');
+    vi.stubEnv('NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL', 'http://127.0.0.1:9099');
+    const getFirebaseAuth = await load();
+    const auth = getFirebaseAuth();
+    expect(connectAuthEmulator).toHaveBeenCalledWith(auth, 'http://127.0.0.1:9099', {
+      disableWarnings: true,
+    });
+  });
+
+  it('does not treat other flag values as opt-in', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_ALLOW_AUTH_EMULATOR', '1');
+    vi.stubEnv('NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL', 'http://127.0.0.1:9099');
+    const getFirebaseAuth = await load();
+    expect(() => getFirebaseAuth()).toThrow(/production/i);
   });
 });

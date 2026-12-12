@@ -41,7 +41,10 @@ export function getFirebaseAuth(): Auth {
     );
   }
   // The CSP ignores the emulator in production too, so such a build could never sign in anyway.
-  if (emulatorUrl !== undefined && process.env.NODE_ENV === 'production') {
+  // Exception: NEXT_PUBLIC_ALLOW_AUTH_EMULATOR=true, the explicit opt-in of the local Docker demo
+  // (a production build against emulators). Off by default; the CSP honours the same flag.
+  const allowEmulator = process.env.NEXT_PUBLIC_ALLOW_AUTH_EMULATOR === 'true';
+  if (emulatorUrl !== undefined && process.env.NODE_ENV === 'production' && !allowEmulator) {
     throw new Error(
       'NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL must not be set in a production build.',
     );

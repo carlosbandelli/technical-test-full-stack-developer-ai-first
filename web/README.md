@@ -30,6 +30,17 @@ Configuration (see `.env.example`):
     is ignored by the CSP and refused by the client.
   - The client SDK keeps no persistence (`inMemoryPersistence`) and signs out right after the BFF issued the httpOnly cookie.
 
+Docker (task 7.3): `web/Dockerfile` is a multi-stage build (Next `output: 'standalone'`, non-root `node` user, `NODE_ENV=production`).
+Build from the repo root; `docker compose up -d --build --wait` serves `http://acme.localhost:3000` and `http://globex.localhost:3000`.
+
+- The `NEXT_PUBLIC_*` values are build args (see the `web` service in `docker-compose.yml`).
+- `NEXT_PUBLIC_ALLOW_AUTH_EMULATOR=true` (build arg) is the explicit, off-by-default opt-in that lets the production build
+  use `NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL` (client and CSP both honour it). Only the local compose demo sets it.
+- The Auth emulator is published on `127.0.0.1:9099` only because the browser signs in against it directly.
+- `node scripts/smoke-web.mjs` (repo root, stack up) is the host-side end-to-end check: login page + CSP, session cookie flags
+  (`__Host-session`, Secure, HttpOnly, no Domain), authorized suggestions call, and the tenant boundary (globex cookie on acme -> 403).
+  The password is read from `SEED_DEMO_PASSWORD` (env or root `.env`) and never printed.
+
 Deployment checklist for real Firebase (not needed for the emulator):
 
 - Keep Email Enumeration Protection enabled on the Firebase project, so sign-in errors cannot reveal which emails exist.

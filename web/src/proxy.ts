@@ -10,6 +10,7 @@ export function proxy(request: NextRequest): NextResponse {
     isDev: process.env.NODE_ENV === 'development',
     isProduction: process.env.NODE_ENV === 'production',
     authEmulatorUrl: process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL,
+    allowEmulatorInProduction: process.env.NEXT_PUBLIC_ALLOW_AUTH_EMULATOR === 'true',
   });
 
   const requestHeaders = new Headers(request.headers);

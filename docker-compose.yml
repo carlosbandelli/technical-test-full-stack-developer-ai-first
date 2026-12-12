@@ -1,9 +1,11 @@
 # Local stack: Traefik -> 2 stateless API replicas -> Redis + Firebase emulators.
 #   docker compose up -d --build --wait     (needs SEED_DEMO_PASSWORD, 6+ chars, in the local env file)
 #   scripts/smoke-compose.sh                (end-to-end check, see its header)
-# Nothing is published to the host: the API, Traefik and the emulators live on the internal network.
-# The web/BFF service arrives in task 7.3; it will join this network, call http://traefik and be
-# the only published service.
+#   node scripts/smoke-web.mjs              (host-side check of the published web app, see its header)
+# The web/BFF service is the published service (127.0.0.1:3000, browse http://acme.localhost:3000
+# and http://globex.localhost:3000). It calls the API through http://traefik on the internal network.
+# Published on loopback besides web: the Auth emulator (browser login) and Traefik (see below).
+# The API replicas and Firestore stay on the internal network.
 
 x-api-build: &api-build
   context: .
@@ -44,9 +46,13 @@ services:
     image: smash-emulators:local
     # The firebase CLI (node) spawns a Java child: a real init reaps it and forwards SIGTERM.
     init: true
-    # `expose` only documents the ports on the compose network. No `ports:`: the Auth emulator
-    # accepts unsigned tokens, so it must not be reachable from the host or the LAN.
+    # `expose` only documents the ports on the compose network; Firestore (8080) is never published.
     expose: ['8080', '9099']
+    ports:
+      # Local-only trade-off: the browser SDK signs in directly against the Auth emulator, so 9099
+      # must be reachable from the host. The Auth emulator accepts unsigned tokens, hence loopback
+      # only (not the LAN) and never on a shared machine. Real Firebase has no such endpoint.
+      - '127.0.0.1:9099:9099'
     # Image HEALTHCHECK covers both ports; restated so a base-image change cannot drop it silently.
     healthcheck:
       test:
@@ -144,7 +150,10 @@ services:
       - --accesslog=false
       - --log.level=INFO
     ports:
-      # Loopback only, one port. 8088 avoids clashing with the web app planned on 3000.
+      # Loopback only, one port. 8088 avoids clashing with the web app on 3000. Not needed by web
+      # (it uses the internal network); kept as a debugging aid. Review item from 9.2: on Docker
+      # Desktop host traffic arrives from the network gateway, which is inside trustedips, so a
+      # local process could spoof X-Forwarded-Host through this port. Acceptable for a local demo.
       - '127.0.0.1:${TRAEFIK_PORT:-8088}:80'
     volumes:
       # Read-only, but the Docker socket is still root-equivalent on the host. Acceptable for a
@@ -158,6 +167,46 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    restart: unless-stopped
+
+  # Next.js BFF + UI. The only service meant for browsers.
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        # Inlined at build time (NEXT_PUBLIC_). Fake key: the Auth emulator accepts any.
+        NEXT_PUBLIC_FIREBASE_API_KEY: fake-api-key-for-emulator
+        NEXT_PUBLIC_FIREBASE_PROJECT_ID: demo-smash
+        # 127.0.0.1 (not localhost, which may resolve to ::1) because that is the published
+        # loopback address; the CSP connect-src gets exactly this origin.
+        NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL: http://127.0.0.1:9099
+        # Why an explicit opt-in: the image is a production build (NODE_ENV=production, which gives
+        # the __Host- Secure cookie), and production normally refuses the emulator in the client
+        # and the CSP. This flag is the one deliberate, local-only exception, off by default.
+        NEXT_PUBLIC_ALLOW_AUTH_EMULATOR: 'true'
+    image: smash-web:local
+    environment:
+      API_URL: http://traefik:80
+      # The browser talks straight to Next.js, so X-Forwarded-* are client-controlled: trust none.
+      TRUSTED_PROXY_HOPS: '0'
+      # COOKIE_SECURE unset on purpose: production means __Host-session + Secure. Browsers treat
+      # http://*.localhost as a secure context, so the cookie works on acme.localhost:3000.
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      traefik:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/',{headers:{host:'acme.localhost'}}).then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 10
     restart: unless-stopped
 
   # Plays the BFF for scripts/smoke-compose.sh: runs inside the compose network, the only place

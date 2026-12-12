@@ -12,6 +12,10 @@ web/.next
 .code-review-graph
 .claude
 docs
+# web tests need vitest's jest-dom typings (vitest.setup.ts, not in the image) and `next build`
+# type-checks everything under src, so tests stay out of the web build context.
+web/src/**/*.test.ts
+web/src/**/*.test.tsx
 **/*.log
 **/*.tsbuildinfo
 # Secrets: never enter an image layer, even by accident

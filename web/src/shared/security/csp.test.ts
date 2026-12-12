@@ -65,6 +65,27 @@ describe('buildCsp', () => {
     ]);
     expect(csp).not.toContain('127.0.0.1');
   });
+
+  it('honours the emulator URL in production only with the explicit opt-in (local Docker demo)', () => {
+    const csp = buildCsp({
+      nonce: 'abc',
+      isDev: false,
+      isProduction: true,
+      allowEmulatorInProduction: true,
+      authEmulatorUrl: 'http://127.0.0.1:9099/some/path',
+    });
+    expect(directive(csp, 'connect-src')).toEqual(["'self'", 'http://127.0.0.1:9099']);
+  });
+
+  it('keeps the real Firebase hosts when the opt-in is set but no emulator URL is', () => {
+    const csp = buildCsp({
+      nonce: 'abc',
+      isDev: false,
+      isProduction: true,
+      allowEmulatorInProduction: true,
+    });
+    expect(directive(csp, 'connect-src')).toContain('https://identitytoolkit.googleapis.com');
+  });
 });
 
 describe('generateNonce', () => {
