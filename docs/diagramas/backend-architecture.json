@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Smash backend after S2 to S5 (hexagon per module)",
+    "title": "Smash backend after S2 to S6 (hexagon per module)",
     "output": "docs/diagramas/backend-architecture.html",
     "quality_profile": "showcase",
     "locale": "en",
@@ -10,7 +10,7 @@
       "url": "https://github.com/carlosbandelli/technical-test-full-stack-developer-ai-first.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "84b4dddf6c258dbfe00a15fe7ed153e9c6e0dc43"
+      "revision": "c224fd63ea764a8487ee6863ca86250fe6371fde"
     }
   },
   "layout": {
@@ -140,7 +140,7 @@
       "id": "gemini",
       "type": "backend",
       "label": "GeminiMessageGenerator",
-      "sublabel": "prompt v2 · schema + zod",
+      "sublabel": "cockatiel · prompt v2",
       "sources": [
         {
           "path": "backend/src/modules/suggestions/adapters/out/gemini/gemini-message-generator.ts",
@@ -163,18 +163,20 @@
     {
       "id": "redis",
       "type": "database",
-      "label": "Cache + quota ports",
-      "sublabel": "Redis adapters pending (6.2)",
+      "label": "Redis adapters",
+      "sublabel": "cache · quota · lock (fail-open)",
       "sources": [
         {
-          "path": "backend/src/modules/suggestions/application/ports/suggestion-cache.ts",
-          "line": 1,
-          "end_line": 28
+          "path": "backend/src/modules/suggestions/adapters/out/redis/redis-suggestion-cache.ts",
+          "line": 1
         },
         {
-          "path": "backend/src/modules/suggestions/application/ports/usage-quota.ts",
-          "line": 1,
-          "end_line": 19
+          "path": "backend/src/modules/suggestions/adapters/out/redis/redis-usage-quota.ts",
+          "line": 1
+        },
+        {
+          "path": "backend/src/modules/suggestions/adapters/out/redis/redis-generation-lock.ts",
+          "line": 1
         }
       ],
       "row": 1,
@@ -186,14 +188,13 @@
     },
     {
       "id": "history",
-      "type": "database",
-      "label": "History port",
-      "sublabel": "Firestore adapter pending (6.4)",
+      "type": "backend",
+      "label": "History repository",
+      "sublabel": "Firestore · create() · 2 s",
       "sources": [
         {
-          "path": "backend/src/modules/suggestions/application/ports/suggestion-history-repository.ts",
-          "line": 1,
-          "end_line": 30
+          "path": "backend/src/modules/suggestions/adapters/out/firestore/firestore-suggestion-history-repository.ts",
+          "line": 1
         }
       ],
       "row": 2,
@@ -477,15 +478,13 @@
       "id": "usecase-redis",
       "from": "usecase",
       "to": "redis",
-      "label": "cache Â· quota",
-      "variant": "dashed"
+      "label": "cache Â· quota"
     },
     {
       "id": "usecase-history",
       "from": "usecase",
       "to": "history",
-      "label": "save",
-      "variant": "dashed"
+      "label": "save"
     },
     {
       "id": "usecase-fallback",
@@ -586,24 +585,23 @@
   "cards": [
     {
       "dot": "emerald",
-      "title": "Built (S2 to S5)",
+      "title": "Built (S2 to S6)",
       "items": [
-        "Gemini adapter with data-only prompt",
-        "Session cookie auth bound to the tenant claim",
-        "SuggestMessages with single-flight",
-        "POST /v1/suggestions adapter",
-        "Fallback: tenant templates, then code defaults",
-        "Emulator seed for acme and globex"
+        "Session auth bound to the tenant claim",
+        "cockatiel resilience around Gemini",
+        "Redis cache, quota, rate limit and lock",
+        "History and metric logs",
+        "Fallback: tenant templates, then code"
       ]
     },
     {
       "dot": "amber",
       "title": "Pending (dashed)",
       "items": [
-        "Redis cache and quota (6.2)",
-        "History repository (6.4)",
-        "Wiring in buildApp (6.6)",
-        "cockatiel resilience (6.1)"
+        "Docker + Traefik, 2 replicas (S7)",
+        "Web BFF and UI (S9)",
+        "Feedback (S11)",
+        "CI/CD (S12)"
       ]
     },
     {
