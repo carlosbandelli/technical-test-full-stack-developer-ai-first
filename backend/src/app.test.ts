@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
+import type { AppBaseDeps } from './app.js';
 import { ReadinessState } from './modules/health/index.js';
 import { loadConfig } from './modules/shared/platform/config.js';
 
@@ -18,8 +19,9 @@ const config = loadConfig({
 });
 
 const apps: FastifyInstance[] = [];
-async function build(deps: Partial<Parameters<typeof buildApp>[0]> = {}) {
-  const app = await buildApp({ config, ...deps });
+// Platform-level tests: no container on purpose (explicit healthOnly), the wiring has its own file.
+async function build(deps: Partial<AppBaseDeps> = {}) {
+  const app = await buildApp({ config, healthOnly: true, ...deps });
   apps.push(app);
   return app;
 }
@@ -55,7 +57,7 @@ describe('buildApp', () => {
 
   it('boots without a Gemini key', async () => {
     expect(config.GEMINI_API_KEY).toBeUndefined();
-    await expect(buildApp({ config })).resolves.toBeDefined();
+    await expect(buildApp({ config, healthOnly: true })).resolves.toBeDefined();
   });
 
   it('echoes a safe x-request-id and replaces an unsafe one', async () => {

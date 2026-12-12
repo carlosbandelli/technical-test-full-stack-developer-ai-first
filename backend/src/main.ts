@@ -1,9 +1,8 @@
 import { buildApp } from './app.js';
 import { createShutdown } from './composition/shutdown.js';
-import { createRedisErrorLogger } from './composition/redis-error-logger.js';
+import { createContainer } from './composition/container.js';
 import { ReadinessState } from './modules/health/index.js';
 import { ConfigError, loadConfig } from './modules/shared/platform/config.js';
-import { createRedisClient } from './modules/shared/platform/redis.js';
 
 // Invalid env stops here, before anything listens. Only key names are printed (never values).
 let config;
@@ -18,31 +17,16 @@ try {
 }
 
 const readiness = new ReadinessState();
-// Redis only feeds the informational readiness body for now (PING is cheap, bounded by the client's
-// 200 ms command timeout); the cache/quota adapters will share this client when they are wired.
-// The error listener must exist before the app does (an unhandled 'error' event kills the process),
-// so it forwards to the logger once the app is built.
-let logRedisError: ReturnType<typeof createRedisErrorLogger> = () => undefined;
-const redis = createRedisClient(config, {
-  onError: (details) => {
-    logRedisError(details);
-  },
-});
 
+// One container per process: it owns the single Redis client and the single SuggestMessages
+// (whose single-flight state must not be duplicated). It is built inside buildApp because the
+// adapters log through the app's logger; its probes and closables (Redis quit, Firebase delete)
+// are merged into readiness and app.close().
 const app = await buildApp({
   config,
   readiness,
-  probes: { redis: () => redis.ping() },
-  // quit() flushes pending replies; disconnect() as a fallback when the link is already broken.
-  closables: [
-    () =>
-      redis.quit().catch(() => {
-        redis.disconnect();
-      }),
-  ],
+  container: (log) => createContainer(config, log),
 });
-
-logRedisError = createRedisErrorLogger(app.log);
 
 const shutdown = createShutdown({
   app,

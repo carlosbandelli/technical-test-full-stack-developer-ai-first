@@ -67,11 +67,12 @@ const failingRedis = {
  * auth-rate-limit-order.test.ts). The tenant/user limits still run after auth because they live
  * in `preHandler`, which follows every onRequest hook.
  *
- * Client IP: keys on `request.ip`, which is the socket address unless the app was built with
- * Fastify `trustProxy`. Behind Traefik/BFF every request would share the proxy's address, so the
- * deployment MUST set `trustProxy` and the BFF must forward the real client IP in
- * X-Forwarded-For. With `trustProxy` off the header is ignored, so a client cannot dodge the
- * limit by spoofing it.
+ * Client IP: keys on `request.ip`, which is the socket address unless the peer is trusted by
+ * Fastify `trustProxy`. The app sets it from TRUST_PROXY (default: loopback + private ranges, i.e.
+ * the internal network where Traefik and the BFF live). A request from a trusted peer is keyed on
+ * the client IP in X-Forwarded-For (the BFF must overwrite that header with the browser's IP, not
+ * append to it); a request from any other address keeps its socket IP, so spoofing the header
+ * cannot dodge the limit. Never `trustProxy: true`: that would trust every sender.
  *
  * Tenant/user limits read the VERIFIED `request.tenantContext`, never body, query or headers, and
  * apply to `generationRoutes` only. Public routes have no tenant context: only IP limits there.

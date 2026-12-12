@@ -60,6 +60,19 @@ const configSchema = z
     // they can be validated against the project id and NODE_ENV. Blank counts as absent.
     FIRESTORE_EMULATOR_HOST: blankAsAbsent,
     FIREBASE_AUTH_EMULATOR_HOST: blankAsAbsent,
+    // Which peers may set X-Forwarded-For (Fastify `trustProxy`). The API is only reached from
+    // Traefik/the BFF on the internal network, so the default trusts loopback and private ranges
+    // only: a client on any other address cannot spoof its IP to dodge the per-IP rate limit.
+    // Alternatives: a CIDR/address list ("10.0.0.0/8,172.16.0.0/12") or a plain integer hop count
+    // ("2" = trust the last two proxies). Never "true": that trusts every sender. Blank = default.
+    TRUST_PROXY: z.preprocess(
+      (value) => (typeof value === 'string' ? value.trim() || undefined : value),
+      z
+        .string()
+        .min(1)
+        .default('loopback,uniquelocal')
+        .transform((value) => (/^\d+$/.test(value) ? Number(value) : value)),
+    ),
     // Graceful shutdown: after SIGTERM readiness returns 503 and the server keeps accepting for
     // SHUTDOWN_DRAIN_MS so the load balancer notices (keep it above Traefik's health interval,
     // 2 s); then SHUTDOWN_TIMEOUT_MS bounds app.close() before a forced exit 1. Defaults (3 s +

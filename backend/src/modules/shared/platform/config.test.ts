@@ -31,6 +31,25 @@ describe('loadConfig', () => {
     expect(config.SHUTDOWN_TIMEOUT_MS).toBe(5000);
   });
 
+  describe('TRUST_PROXY', () => {
+    it('defaults to the loopback and private ranges, never to "trust everyone"', () => {
+      expect(loadConfig({ ...EMULATORS }).TRUST_PROXY).toBe('loopback,uniquelocal');
+    });
+
+    it('reads a plain integer as a hop count', () => {
+      expect(loadConfig({ ...EMULATORS, TRUST_PROXY: '2' }).TRUST_PROXY).toBe(2);
+    });
+
+    it('keeps an address list as text and treats blank as absent', () => {
+      expect(loadConfig({ ...EMULATORS, TRUST_PROXY: '10.0.0.0/8' }).TRUST_PROXY).toBe(
+        '10.0.0.0/8',
+      );
+      expect(loadConfig({ ...EMULATORS, TRUST_PROXY: ' ' }).TRUST_PROXY).toBe(
+        'loopback,uniquelocal',
+      );
+    });
+  });
+
   describe('REDIS_URL', () => {
     it('defaults to a local Redis', () => {
       expect(loadConfig({ ...EMULATORS }).REDIS_URL).toBe('redis://127.0.0.1:6379');
