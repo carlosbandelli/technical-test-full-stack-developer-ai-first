@@ -98,7 +98,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 7.1 | [skip:tdd] Multi-stage Dockerfiles for api and firebase-emulators (Java inside the image) | Images build; non-root user | 6.6 | cc:TODO |
+| 7.1 | [skip:tdd] Multi-stage Dockerfiles for api and firebase-emulators (Java inside the image) | Images build; non-root user | 6.6 | cc:done |
 | 7.2 | `docker-compose.yml`: redis, emulators, api (`deploy.replicas: 2`, `stop_grace_period` >= SHUTDOWN_DRAIN_MS + SHUTDOWN_TIMEOUT_MS + 1 s), traefik (timeouts coherent with the 10 s deadline); healthchecks; API not published to the host; emulator ports not published to the host (internal network only, or 127.0.0.1); Traefik must preserve the BFF's X-Forwarded-Host (forwardedHeaders.trustedIPs for the internal network) or every protected request is 403; e2e check; TRUST_PROXY matches the internal network | Smoke script: responses alternate `replicaId`; stopping one replica keeps the app answering | 7.1 | cc:TODO |
 | 7.3 | [skip:tdd] Multi-stage Dockerfile for web + `web` service in compose | `docker compose up` serves `acme.localhost:3000` | 7.2, 9.1 | cc:TODO |
 
