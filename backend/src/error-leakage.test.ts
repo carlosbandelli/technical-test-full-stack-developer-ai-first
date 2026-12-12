@@ -217,6 +217,7 @@ describe('error responses never leak internals', () => {
       const response = await app.inject({
         method: 'POST',
         url: '/v1/auth/session',
+        headers: { 'x-forwarded-host': 'acme.localhost' },
         payload: { idToken: 'x', [INPUT]: INPUT },
       });
       expectClean(response, 400);
@@ -247,6 +248,7 @@ describe('error responses never leak internals', () => {
       const response = await app.inject({
         method: 'POST',
         url: '/v1/auth/session',
+        headers: { 'x-forwarded-host': 'acme.localhost' },
         payload: { idToken: INPUT },
       });
       expectClean(response, 401);
@@ -255,6 +257,18 @@ describe('error responses never leak internals', () => {
   });
 
   describe('403', () => {
+    it('session creation on another workspace subdomain', async () => {
+      const { app } = await rig();
+      const response = await app.inject({
+        method: 'POST',
+        url: '/v1/auth/session',
+        headers: { 'x-forwarded-host': `${INPUT}.localhost` },
+        payload: { idToken: 'good' },
+      });
+      expectClean(response, 403);
+      expectEnvelope(response, 'FORBIDDEN');
+    });
+
     it('inactive tenant', async () => {
       const { app, state } = await rig();
       await state.tenants.save(aTenant({ status: 'inactive' }));
@@ -442,6 +456,7 @@ describe('error responses never leak internals', () => {
       const response = await app.inject({
         method: 'POST',
         url: '/v1/auth/session',
+        headers: { 'x-forwarded-host': 'acme.localhost' },
         payload: { idToken: 'good' },
       });
       expectClean(response, 500);
@@ -481,6 +496,7 @@ describe('error responses never leak internals', () => {
       const response = await app.inject({
         method: 'POST',
         url: '/v1/auth/session',
+        headers: { 'x-forwarded-host': 'acme.localhost' },
         payload: { idToken: INPUT },
       });
       expectClean(response, 503);

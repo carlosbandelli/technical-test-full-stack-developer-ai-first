@@ -2,7 +2,11 @@ import type { FailureCause } from './ports/auth-unavailable.js';
 
 // Outcomes the HTTP adapters turn into 401 / 403 / 503. Kept free of HTTP on purpose.
 export type ForbiddenReason =
-  'tenant-claim-invalid' | 'tenant-not-found' | 'tenant-record-invalid' | 'tenant-inactive';
+  | 'tenant-claim-invalid'
+  | 'tenant-mismatch'
+  | 'tenant-not-found'
+  | 'tenant-record-invalid'
+  | 'tenant-inactive';
 
 export type AuthFailure =
   | { readonly code: 'unauthenticated' }

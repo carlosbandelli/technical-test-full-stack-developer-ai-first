@@ -5,12 +5,11 @@ const directive = (csp: string, name: string): string[] =>
   (csp.split('; ').find((d) => d.startsWith(`${name} `)) ?? '').split(' ').slice(1);
 
 describe('buildCsp', () => {
-  it('is strict in production: nonce + strict-dynamic, no unsafe-*, self-only connect', () => {
-    const csp = buildCsp({ nonce: 'abc', isDev: false });
+  it('is strict in production: nonce + strict-dynamic, no unsafe-*', () => {
+    const csp = buildCsp({ nonce: 'abc', isDev: false, isProduction: true });
     expect(directive(csp, 'default-src')).toEqual(["'self'"]);
     expect(directive(csp, 'script-src')).toEqual(["'self'", "'nonce-abc'", "'strict-dynamic'"]);
     expect(directive(csp, 'style-src')).toEqual(["'self'", "'nonce-abc'"]);
-    expect(directive(csp, 'connect-src')).toEqual(["'self'"]);
     expect(directive(csp, 'frame-ancestors')).toEqual(["'none'"]);
     expect(directive(csp, 'object-src')).toEqual(["'none'"]);
     expect(csp).not.toContain('unsafe');
@@ -22,7 +21,7 @@ describe('buildCsp', () => {
     expect(directive(csp, 'style-src')).toContain("'unsafe-inline'");
   });
 
-  it('adds only the origin of the Firebase Auth emulator to connect-src', () => {
+  it('adds only the origin of the Firebase Auth emulator when one is configured', () => {
     const csp = buildCsp({
       nonce: 'abc',
       isDev: true,
@@ -31,12 +30,40 @@ describe('buildCsp', () => {
     expect(directive(csp, 'connect-src')).toEqual(["'self'", 'http://127.0.0.1:9099']);
   });
 
-  it('ignores a malformed or empty emulator URL (fail closed)', () => {
-    for (const authEmulatorUrl of ['not a url', '', undefined]) {
+  it('allows exactly the two Firebase Auth hosts when no emulator is configured', () => {
+    for (const authEmulatorUrl of ['', undefined]) {
       expect(
-        directive(buildCsp({ nonce: 'abc', isDev: true, authEmulatorUrl }), 'connect-src'),
-      ).toEqual(["'self'"]);
+        directive(buildCsp({ nonce: 'abc', isDev: false, authEmulatorUrl }), 'connect-src'),
+      ).toEqual([
+        "'self'",
+        'https://identitytoolkit.googleapis.com',
+        'https://securetoken.googleapis.com',
+      ]);
     }
+  });
+
+  it('ignores a malformed emulator URL without opening anything (fail closed)', () => {
+    expect(
+      directive(
+        buildCsp({ nonce: 'abc', isDev: true, authEmulatorUrl: 'not a url' }),
+        'connect-src',
+      ),
+    ).toEqual(["'self'"]);
+  });
+
+  it('ignores the emulator URL in production and uses the real Firebase hosts', () => {
+    const csp = buildCsp({
+      nonce: 'abc',
+      isDev: false,
+      isProduction: true,
+      authEmulatorUrl: 'http://127.0.0.1:9099',
+    });
+    expect(directive(csp, 'connect-src')).toEqual([
+      "'self'",
+      'https://identitytoolkit.googleapis.com',
+      'https://securetoken.googleapis.com',
+    ]);
+    expect(csp).not.toContain('127.0.0.1');
   });
 });
 

@@ -189,7 +189,7 @@ async function userFor(tenant: Tenant): Promise<Session> {
     new FirebaseSessionCookieVerifier(auth),
     new FirebaseSessionCookieIssuer(auth),
     systemClock,
-  ).execute(idToken);
+  ).execute(idToken, { requestedTenant: tenant.id });
   if (!session.ok) throw new Error('could not create the session');
   return { cookie: session.value.sessionCookie, uid: user.uid };
 }

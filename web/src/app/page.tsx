@@ -1,8 +1,41 @@
-// Placeholder: the auth and suggestions features replace this in tasks 9.3 and 9.4.
-export default function HomePage() {
+import { headers } from 'next/headers';
+import { AuthHeading, LoginContainer, LogoutContainer } from '../features/auth';
+import { tenantSlugFromHost } from '../shared/lib/tenant-slug';
+import { hasSessionHint } from '../shared/session/has-session-hint';
+
+// Login and the signed-in shell share one route: `router.refresh()` after login/logout re-runs this
+// server component, which sees the changed cookie. A separate /login route would need redirects in
+// both directions for the same effect.
+export default async function HomePage() {
+  const [requestHeaders, signedIn] = await Promise.all([headers(), hasSessionHint()]);
+  // Display-only (the API enforces the real tenant), see tenantSlugFromHost.
+  const tenant = tenantSlugFromHost(requestHeaders.get('host'));
+
+  if (!signedIn) {
+    return (
+      <main className="page">
+        {/* `key` per view: the heading remounts on login/logout and takes focus (see AuthHeading). */}
+        <AuthHeading key="login">
+          {tenant === undefined ? 'Sign in' : `Sign in to ${tenant}`}
+        </AuthHeading>
+        <LoginContainer />
+      </main>
+    );
+  }
+
   return (
-    <main>
-      <h1>Gift message suggestions</h1>
+    <main className="page">
+      <AuthHeading key="signed-in">
+        {tenant === undefined ? 'Gift message suggestions' : `Gift messages for ${tenant}`}
+      </AuthHeading>
+      <LogoutContainer />
+      {/* Task 9.4 mounts the suggestions feature here. */}
+      <section aria-labelledby="suggestions-heading">
+        <h2 id="suggestions-heading" className="visually-hidden">
+          Suggestions
+        </h2>
+        <p>Suggestions will appear here.</p>
+      </section>
     </main>
   );
 }

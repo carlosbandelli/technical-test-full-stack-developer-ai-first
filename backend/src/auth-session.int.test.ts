@@ -29,6 +29,7 @@ const authenticate = new AuthenticateRequest(verifier, new GetTenant(tenants));
 const emulatorHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099';
 const PASSWORD = `pw-${randomUUID()}`;
 const created: string[] = [];
+const ACME = { requestedTenant: 'acme' };
 
 async function newUser(claims: object | null): Promise<{ uid: string; email: string }> {
   const email = `${randomUUID()}@example.test`;
@@ -67,7 +68,7 @@ describe('Firebase session cookies x Auth emulator', () => {
     const { uid, email } = await newUser({ tenantId: 'acme' });
     const idToken = await signIn(email);
 
-    const session = await createSession.execute(idToken);
+    const session = await createSession.execute(idToken, ACME);
     expect(session.ok).toBe(true);
     if (!session.ok) return;
     expect(session.value.sessionCookie).not.toBe(idToken);
@@ -82,15 +83,24 @@ describe('Firebase session cookies x Auth emulator', () => {
 
   it('refuses to create a session for an ID token without a tenantId claim', async () => {
     const { email } = await newUser(null);
-    const result = await createSession.execute(await signIn(email));
+    const result = await createSession.execute(await signIn(email), ACME);
     expect(result).toEqual({
       ok: false,
       error: { code: 'forbidden', reason: 'tenant-claim-invalid' },
     });
   });
 
+  it('refuses to create a session when the subdomain is another tenant', async () => {
+    const { email } = await newUser({ tenantId: 'acme' });
+    const result = await createSession.execute(await signIn(email), { requestedTenant: 'globex' });
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'forbidden', reason: 'tenant-mismatch' },
+    });
+  });
+
   it('refuses a malformed ID token and a malformed cookie as unauthenticated (not unavailable)', async () => {
-    expect(await createSession.execute('not-a-jwt')).toEqual({
+    expect(await createSession.execute('not-a-jwt', ACME)).toEqual({
       ok: false,
       error: { code: 'unauthenticated' },
     });
@@ -102,7 +112,9 @@ describe('Firebase session cookies x Auth emulator', () => {
 
   it('is forbidden for a user whose tenant does not exist', async () => {
     const { email } = await newUser({ tenantId: 'ghost-tenant' });
-    const session = await createSession.execute(await signIn(email));
+    const session = await createSession.execute(await signIn(email), {
+      requestedTenant: 'ghost-tenant',
+    });
     expect(session.ok).toBe(true);
     if (!session.ok) return;
     expect(await authenticate.execute(session.value.sessionCookie)).toEqual({
@@ -113,7 +125,7 @@ describe('Firebase session cookies x Auth emulator', () => {
 
   it('logout revokes the session on verification (checkRevoked)', async () => {
     const { email } = await newUser({ tenantId: 'acme' });
-    const session = await createSession.execute(await signIn(email));
+    const session = await createSession.execute(await signIn(email), ACME);
     if (!session.ok) throw new Error('session expected');
     const cookie = session.value.sessionCookie;
     expect((await authenticate.execute(cookie)).ok).toBe(true);
@@ -131,7 +143,7 @@ describe('Firebase session cookies x Auth emulator', () => {
 
   it('a disabled user is unauthenticated, not unavailable', async () => {
     const { uid, email } = await newUser({ tenantId: 'acme' });
-    const session = await createSession.execute(await signIn(email));
+    const session = await createSession.execute(await signIn(email), ACME);
     if (!session.ok) throw new Error('session expected');
     await auth.updateUser(uid, { disabled: true });
     const result = await authenticate.execute(session.value.sessionCookie);
@@ -141,14 +153,14 @@ describe('Firebase session cookies x Auth emulator', () => {
   it('does not accept one token type in place of the other', async () => {
     const { email } = await newUser({ tenantId: 'acme' });
     const idToken = await signIn(email);
-    const session = await createSession.execute(idToken);
+    const session = await createSession.execute(idToken, ACME);
     if (!session.ok) throw new Error('session expected');
 
     expect(await authenticate.execute(idToken)).toEqual({
       ok: false,
       error: { code: 'unauthenticated' },
     });
-    expect(await createSession.execute(session.value.sessionCookie)).toEqual({
+    expect(await createSession.execute(session.value.sessionCookie, ACME)).toEqual({
       ok: false,
       error: { code: 'unauthenticated' },
     });
@@ -158,7 +170,7 @@ describe('Firebase session cookies x Auth emulator', () => {
   // host header the BFF forwards.
   it('auth plugin: 200 for host acme.localhost and 403 for globex.localhost, same cookie', async () => {
     const { email } = await newUser({ tenantId: 'acme' });
-    const session = await createSession.execute(await signIn(email));
+    const session = await createSession.execute(await signIn(email), ACME);
     if (!session.ok) throw new Error('could not create the session');
     const app = Fastify();
     try {

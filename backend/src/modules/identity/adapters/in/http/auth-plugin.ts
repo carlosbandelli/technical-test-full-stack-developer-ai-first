@@ -3,6 +3,7 @@ import { HttpError } from '../../../../shared/platform/http-error.js';
 import '../../../../shared/platform/tenant-context.js';
 import type { AuthenticateRequest } from '../../../index.js';
 import { sessionCookieFrom, toHttpError } from './auth-failure-http.js';
+import { tenantSlugFromForwardedHost } from './forwarded-host.js';
 
 export interface AuthPluginOptions {
   authenticate: Pick<AuthenticateRequest, 'execute'>;
@@ -23,20 +24,6 @@ const isPublic = (request: FastifyRequest): boolean => {
   const pattern = request.routeOptions.url;
   return pattern !== undefined && PUBLIC_ROUTES.has(pattern);
 };
-
-// The API is not public: the BFF/Traefik sets X-Forwarded-Host from the browser's Host. If a
-// comma list arrives (proxy chain) the first entry is the original client-facing host. Returns
-// the first DNS label (`acme.localhost:3000` -> `acme`), or undefined when there is none.
-export function tenantSlugFromForwardedHost(
-  header: string | string[] | undefined,
-): string | undefined {
-  const raw = Array.isArray(header) ? header[0] : header;
-  const first = raw?.split(',')[0]?.trim().toLowerCase();
-  if (first === undefined || first === '') return undefined;
-  const host = first.replace(/:\d+$/, '');
-  const label = host.split('.')[0];
-  return label === undefined || label === '' ? undefined : label;
-}
 
 const forbidden = () => new HttpError(403, 'FORBIDDEN', 'Access is not allowed');
 

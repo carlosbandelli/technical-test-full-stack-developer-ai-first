@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { HttpError, envelopeErrorHandler } from '../../../../shared/platform/http-error.js';
 import type { CreateSession, EndSession } from '../../../index.js';
 import { sessionCookieFrom, toHttpError } from './auth-failure-http.js';
+import { tenantSlugFromForwardedHost } from './forwarded-host.js';
 
 export interface IdentityRoutesOptions {
   createSession: Pick<CreateSession, 'execute'>;
@@ -29,7 +30,11 @@ export const identityRoutes: FastifyPluginCallback<IdentityRoutesOptions> = (
     if (!body.success) {
       throw new HttpError(400, 'VALIDATION_ERROR', 'idToken is required');
     }
-    const result = await createSession.execute(body.data.idToken);
+    // The route is public, so the subdomain is checked here against the token's claim: otherwise
+    // a user of another workspace would get a cookie and only meet the 403 on the next request.
+    const result = await createSession.execute(body.data.idToken, {
+      requestedTenant: tenantSlugFromForwardedHost(request.headers['x-forwarded-host']),
+    });
     if (!result.ok) throw toHttpError(result.error);
     // The body is a bearer credential: no intermediary may store it.
     void reply.header('cache-control', 'no-store');

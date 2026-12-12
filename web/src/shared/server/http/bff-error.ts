@@ -8,6 +8,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   UNAUTHORIZED: 'Your session is missing or has expired. Please sign in again.',
   RECENT_SIGN_IN_REQUIRED: 'Please sign in again to continue.',
   FORBIDDEN: 'You are not allowed to do this.',
+  ORIGIN_MISMATCH: 'The request origin could not be verified.',
   TENANT_INACTIVE: 'This workspace is not active.',
   QUOTA_EXCEEDED: 'The usage quota has been reached. Please try again later.',
   RATE_LIMITED: 'Too many requests. Please slow down and try again shortly.',

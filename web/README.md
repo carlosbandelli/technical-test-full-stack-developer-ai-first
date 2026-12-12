@@ -18,3 +18,24 @@ Configuration (see `.env.example`):
   see the whole web tier as one client. With `N > 0` the Nth `X-Forwarded-For` entry from the right is forwarded; only valid
   when the web port is reachable solely through those proxies.
 - `NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL` (optional, dev only; adds its origin to the CSP `connect-src`).
+- `NEXT_PUBLIC_FIREBASE_API_KEY` / `NEXT_PUBLIC_FIREBASE_PROJECT_ID` / `NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL`: Firebase client config used by
+  `features/auth`.
+  - Where they live: Next.js loads env files from the `web/` directory (`web/.env.local`, `web/.env`), not from the repo-root `.env`.
+    The `NEXT_PUBLIC_*` values are inlined at build time (restart `next dev` after editing; set them as build args for the image).
+  - Emulator (dev): project `demo-smash` + fake key + `NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL=http://127.0.0.1:9099`. A `demo-` project without
+    the emulator URL throws a configuration error on purpose (it would call real Firebase with a fake key and be blocked by the CSP).
+    The URL is not defaulted so a missing variable is loud instead of a vague "could not reach the server".
+  - Real Firebase: set a real key and project id and leave the emulator URL unset. The CSP then allows exactly
+    `https://identitytoolkit.googleapis.com` and `https://securetoken.googleapis.com` in `connect-src`. With `NODE_ENV=production` the emulator URL
+    is ignored by the CSP and refused by the client.
+  - The client SDK keeps no persistence (`inMemoryPersistence`) and signs out right after the BFF issued the httpOnly cookie.
+
+Deployment checklist for real Firebase (not needed for the emulator):
+
+- Keep Email Enumeration Protection enabled on the Firebase project, so sign-in errors cannot reveal which emails exist.
+- Restrict the Web API key (HTTP referrers for the tenant domains, and only the Identity Toolkit and Secure Token APIs). The key is public by
+  design; restrictions are what limit its abuse.
+
+Auth UI: `app/page.tsx` shows the login (`features/auth`) or the signed-in shell depending on the mere presence of the session cookie
+(`shared/session/has-session-hint.ts`, which checks only the cookie name the BFF would read, shared via `shared/session/session-cookie-name.ts`). That is a UI hint only; the API validates every session. The tenant in the heading comes from
+the Host and is display-only.

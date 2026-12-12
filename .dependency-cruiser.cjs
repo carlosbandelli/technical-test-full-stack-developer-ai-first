@@ -244,7 +244,14 @@ module.exports = {
         'workspace packages.',
       severity: 'error',
       from: { path: '^(backend|web)/src/', pathNot: TEST_FILES },
-      to: { dependencyTypes: ['npm-dev'] },
+      to: {
+        dependencyTypes: ['npm-dev'],
+        // `firebase` (client SDK) is a root devDependency because the root rules integration test
+        // imports it, AND a real dependency of web (features/auth). combinedDependencies lets the
+        // root devDependencies win, so without this exception the web import would be flagged.
+        // Scoped to that one package; every other devDependency stays forbidden in production code.
+        pathNot: '^node_modules/firebase/',
+      },
     },
     {
       name: 'not-to-unlisted',

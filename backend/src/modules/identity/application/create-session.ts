@@ -29,7 +29,12 @@ export class CreateSession {
     private readonly clock: Clock,
   ) {}
 
-  async execute(idToken: string): Promise<Result<CreatedSession, CreateSessionFailure>> {
+  // `requestedTenant` is the subdomain slug the browser used (undefined when absent). It is never
+  // a source of tenant: it only has to AGREE with the verified claim.
+  async execute(
+    idToken: string,
+    { requestedTenant }: { readonly requestedTenant: string | undefined },
+  ): Promise<Result<CreatedSession, CreateSessionFailure>> {
     try {
       const verified = await this.tokens.verifyIdToken(idToken);
       if (!verified.ok) return err({ code: 'unauthenticated' });
@@ -37,8 +42,15 @@ export class CreateSession {
       // Claim SHAPE only: a session for a tenant-less identity would only produce 403s later.
       // Whether the tenant exists and is active is checked on every request (AuthenticateRequest),
       // so there is deliberately no tenant lookup here.
-      if (!TenantId.create(verified.value.tenantClaim).ok) {
+      const claim = TenantId.create(verified.value.tenantClaim);
+      if (!claim.ok) {
         return err({ code: 'forbidden', reason: 'tenant-claim-invalid' });
+      }
+      // Before the freshness check on purpose: a globex user on acme.localhost must hear "wrong
+      // workspace", not "sign in again" (re-signing in would fail the same way). Also before the
+      // cookie is minted, so no session ever exists for a workspace the claim does not own.
+      if (requestedTenant !== claim.value.value) {
+        return err({ code: 'forbidden', reason: 'tenant-mismatch' });
       }
       const now = this.clock.now();
       // A missing auth_time arrives as an Invalid Date (NaN): without the finite check every

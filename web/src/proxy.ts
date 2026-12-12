@@ -8,6 +8,7 @@ export function proxy(request: NextRequest): NextResponse {
   const csp = buildCsp({
     nonce,
     isDev: process.env.NODE_ENV === 'development',
+    isProduction: process.env.NODE_ENV === 'production',
     authEmulatorUrl: process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL,
   });
 

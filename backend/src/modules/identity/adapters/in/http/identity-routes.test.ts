@@ -25,8 +25,13 @@ describe('identity routes', () => {
       endSession: { execute: endSession },
     });
   }
-  const login = (payload: unknown) =>
-    app.inject({ method: 'POST', url: '/v1/auth/session', payload: payload as object });
+  const login = (payload: unknown, host?: string | null) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/auth/session',
+      payload: payload as object,
+      headers: host === null ? {} : { 'x-forwarded-host': host ?? 'acme.localhost:3000' },
+    });
   const logout = (headers: Record<string, string> = {}) =>
     app.inject({ method: 'POST', url: '/v1/auth/logout', headers });
 
@@ -52,7 +57,24 @@ describe('identity routes', () => {
       // The API never sets a browser cookie itself, and the body must not be cached.
       expect(response.headers['set-cookie']).toBeUndefined();
       expect(response.headers['cache-control']).toBe('no-store');
-      expect(createSession).toHaveBeenCalledWith('id-token');
+      expect(createSession).toHaveBeenCalledWith('id-token', { requestedTenant: 'acme' });
+    });
+
+    it('passes no tenant to the use case when X-Forwarded-Host is missing', async () => {
+      createSession.mockResolvedValue(err({ code: 'forbidden', reason: 'tenant-mismatch' }));
+      await build();
+      const response = await login({ idToken: 'id-token' }, null);
+      expect(response.statusCode).toBe(403);
+      expect(createSession).toHaveBeenCalledWith('id-token', { requestedTenant: undefined });
+    });
+
+    it('returns 403 FORBIDDEN, without naming either tenant, on a workspace mismatch', async () => {
+      createSession.mockResolvedValue(err({ code: 'forbidden', reason: 'tenant-mismatch' }));
+      await build();
+      const response = await login({ idToken: 'id-token' }, 'globex.localhost');
+      expect(response.statusCode).toBe(403);
+      expect(errorCode(response)).toBe('FORBIDDEN');
+      expect(response.body).not.toContain('globex');
     });
 
     it.each([{}, { idToken: '' }, { idToken: 5 }, { idToken: 'x'.repeat(8193) }])(

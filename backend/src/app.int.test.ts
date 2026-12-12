@@ -49,7 +49,7 @@ async function sessionCookieForAcme(): Promise<string> {
     new FirebaseSessionCookieVerifier(auth),
     new FirebaseSessionCookieIssuer(auth),
     systemClock,
-  ).execute(idToken);
+  ).execute(idToken, { requestedTenant: 'acme' });
   if (!session.ok) throw new Error('could not create the session');
   return session.value.sessionCookie;
 }

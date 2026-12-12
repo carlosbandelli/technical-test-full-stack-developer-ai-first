@@ -58,6 +58,9 @@ describe('POST /api/auth/logout', () => {
       bffRequest('/api/auth/logout', { headers: { ...withCookie, origin: 'http://evil.example' } }),
     );
     expect(response.status).toBe(403);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+      'ORIGIN_MISMATCH',
+    );
     expect(fetchStub).not.toHaveBeenCalled();
     expect(response.cookies.get('session')).toBeUndefined();
   });

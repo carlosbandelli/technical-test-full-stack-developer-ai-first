@@ -112,6 +112,7 @@ async function sessionOn(replica: FastifyInstance): Promise<string> {
   const response = await replica.inject({
     method: 'POST',
     url: '/v1/auth/session',
+    headers: { 'x-forwarded-host': HOST },
     payload: { idToken: await idTokenForNewUser() },
   });
   expect(response.statusCode).toBe(200);

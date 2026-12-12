@@ -5,7 +5,7 @@ import { TenantId, err, ok } from '../../../../shared/kernel/index.js';
 import type { TenantContext } from '../../../../shared/kernel/index.js';
 import { envelopeErrorHandler } from '../../../../shared/platform/http-error.js';
 import type { AuthFailure } from '../../../index.js';
-import { authPlugin, tenantSlugFromForwardedHost } from './auth-plugin.js';
+import { authPlugin } from './auth-plugin.js';
 
 const contextFor = (slug: string): TenantContext => {
   const id = TenantId.create(slug);
@@ -228,19 +228,5 @@ describe('auth plugin', () => {
       payload: JSON.stringify({ pad: 'x'.repeat(2 * 1024 * 1024) }),
     });
     expect(response.statusCode).toBe(401);
-  });
-});
-
-describe('tenantSlugFromForwardedHost', () => {
-  it.each([
-    ['acme.localhost:3000', 'acme'],
-    ['Acme.Example.com', 'acme'],
-    ['acme.localhost, proxy.internal', 'acme'],
-    ['acme', 'acme'],
-    ['', undefined],
-    [undefined, undefined],
-    ['.localhost', undefined],
-  ])('%s -> %s', (input, expected) => {
-    expect(tenantSlugFromForwardedHost(input)).toBe(expected);
   });
 });

@@ -64,6 +64,9 @@ describe('POST /api/suggestions', () => {
       }),
     );
     expect(response.status).toBe(403);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+      'ORIGIN_MISMATCH',
+    );
     expect(fetchStub).not.toHaveBeenCalled();
   });
 

@@ -1,30 +1,15 @@
 import 'server-only';
 import type { NextRequest, NextResponse } from 'next/server';
+import {
+  cookieNameFor,
+  isSecureCookie,
+  PLAIN_SESSION_COOKIE_NAME,
+} from '../../session/session-cookie-name';
 
-const PLAIN_NAME = 'session';
-// `__Host-` makes the browser itself refuse the cookie unless it is Secure, Path=/ and has no
-// Domain: a sibling subdomain cannot overwrite it (cookie tossing). Needs HTTPS, hence the opt-in.
-const HOST_NAME = '__Host-session';
+export { isSecureCookie };
 
-/**
- * Secure in production; `COOKIE_SECURE=true` forces it elsewhere (e.g. dev behind a TLS proxy),
- * `COOKIE_SECURE=false` opts out outside production only (plain-http local dev).
- */
-export function isSecureCookie(): boolean {
-  const flag = process.env.COOKIE_SECURE;
-  const production = process.env.NODE_ENV === 'production';
-  // The plain `session` cookie is for local http only: without the __Host- prefix a sibling
-  // subdomain can overwrite it (cookie tossing), so production refuses to run that way. A plain
-  // Error (not BffError): it is a deployment mistake, answered as a logged 500.
-  if (production && flag === 'false') {
-    throw new Error('COOKIE_SECURE=false is not allowed when NODE_ENV=production');
-  }
-  if (flag === 'true') return true;
-  if (flag === 'false') return false;
-  return production;
-}
-
-const nameFor = (secure: boolean): string => (secure ? HOST_NAME : PLAIN_NAME);
+const nameFor = cookieNameFor;
+const PLAIN_NAME = PLAIN_SESSION_COOKIE_NAME;
 
 // What the API issues (also the shape the session grant is validated against) is a JWT-like token. Next decodes percent-escapes in cookie values, so a
 // crafted `%0d%0a` would otherwise reach Headers.set and throw on every request; anything outside

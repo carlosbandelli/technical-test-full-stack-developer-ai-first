@@ -80,6 +80,9 @@ describe('POST /api/auth/session', () => {
         bffRequest('/api/auth/session', { body: { idToken: 'tok' }, headers: { origin } }),
       );
       expect(response.status).toBe(403);
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+        'ORIGIN_MISMATCH',
+      );
       expect(response.cookies.get('session')).toBeUndefined();
     }
     expect(fetchStub).not.toHaveBeenCalled();

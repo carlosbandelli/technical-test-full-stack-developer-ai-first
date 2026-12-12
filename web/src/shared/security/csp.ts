@@ -4,11 +4,21 @@ export interface CspOptions {
   /** Next dev needs eval (React stack reconstruction) and inline styles (HMR); production does not. */
   isDev: boolean;
   /**
-   * Firebase Auth emulator URL (task 9.3 talks to it from the browser). Optional: absent in
-   * production, where the policy stays `connect-src 'self'`. Only the origin is used.
+   * Firebase Auth emulator URL (the browser SDK talks to it in dev). Only the origin is used.
+   * Unset or empty means real Firebase: the two Auth hosts are allowed instead. A set but
+   * malformed value opens nothing (fail closed).
    */
   authEmulatorUrl?: string | undefined;
+  /** NODE_ENV=production: an emulator URL is then ignored (a leftover dev variable must not widen the policy). */
+  isProduction?: boolean | undefined;
 }
+
+// The only hosts the Firebase Auth web SDK needs for email/password sign-in (sign-in and the ID
+// token exchange). Nothing else from googleapis is allowed.
+const FIREBASE_AUTH_HOSTS = [
+  'https://identitytoolkit.googleapis.com',
+  'https://securetoken.googleapis.com',
+];
 
 /** Origin of a configured URL, or undefined when unset or malformed (fail closed: nothing extra is allowed). */
 function originOf(url: string | undefined): string | undefined {
@@ -30,8 +40,12 @@ function originOf(url: string | undefined): string | undefined {
  *
  * `connect-src 'self'` is the point of the BFF: the browser only ever calls its own origin.
  */
-export function buildCsp({ nonce, isDev, authEmulatorUrl }: CspOptions): string {
-  const emulator = originOf(authEmulatorUrl);
+export function buildCsp({ nonce, isDev, authEmulatorUrl, isProduction }: CspOptions): string {
+  const emulatorConfigured =
+    isProduction !== true && authEmulatorUrl !== undefined && authEmulatorUrl !== '';
+  const extraConnect = emulatorConfigured
+    ? [originOf(authEmulatorUrl)].filter((origin) => origin !== undefined)
+    : FIREBASE_AUTH_HOSTS;
   const directives: [string, string[]][] = [
     ['default-src', ["'self'"]],
     [
@@ -41,7 +55,7 @@ export function buildCsp({ nonce, isDev, authEmulatorUrl }: CspOptions): string 
     ['style-src', ["'self'", ...(isDev ? ["'unsafe-inline'"] : [`'nonce-${nonce}'`])]],
     ['img-src', ["'self'", 'blob:', 'data:']],
     ['font-src', ["'self'"]],
-    ['connect-src', ["'self'", ...(emulator === undefined ? [] : [emulator])]],
+    ['connect-src', ["'self'", ...extraConnect]],
     ['object-src', ["'none'"]],
     ['base-uri', ["'self'"]],
     ['form-action', ["'self'"]],

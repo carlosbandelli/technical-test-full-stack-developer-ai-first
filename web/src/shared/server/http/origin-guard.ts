@@ -11,7 +11,7 @@ const HOST_PATTERN = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/i;
 export function browserHost(request: NextRequest): string {
   const host = request.headers.get('host');
   if (host === null || !HOST_PATTERN.test(host)) {
-    throw new BffError(403, 'FORBIDDEN');
+    throw new BffError(403, 'ORIGIN_MISMATCH');
   }
   return host;
 }
@@ -40,5 +40,5 @@ function browserScheme(request: NextRequest): 'http' | 'https' {
 export function assertSameOrigin(request: NextRequest): void {
   const origin = request.headers.get('origin');
   const expected = `${browserScheme(request)}://${browserHost(request)}`;
-  if (origin !== expected) throw new BffError(403, 'FORBIDDEN');
+  if (origin !== expected) throw new BffError(403, 'ORIGIN_MISMATCH');
 }
