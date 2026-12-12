@@ -28,7 +28,7 @@
       "number": 5,
       "node": "I_kwDOWOiVcM8AAAABnPGLTQ",
       "item": "PVTI_lAHOBMLW6c4BvYG8zhQU9h0",
-      "status": "Todo"
+      "status": "In Progress"
     }
   },
   "stories": {
@@ -128,7 +128,7 @@
       "node": "I_kwDOWOiVcM8AAAABnPKy9Q",
       "item": "PVTI_lAHOBMLW6c4BvYG8zhQVCKU",
       "epic": "E5",
-      "status": "Todo"
+      "status": "In Progress"
     }
   },
   "tasks": {
@@ -431,7 +431,7 @@
       "node": "I_kwDOWOiVcM8AAAABnPK-Vw",
       "item": "PVTI_lAHOBMLW6c4BvYG8zhQVCQg",
       "story": "S13",
-      "status": "Todo"
+      "status": "Done"
     },
     "13.3": {
       "number": 63,
