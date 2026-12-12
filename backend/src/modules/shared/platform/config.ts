@@ -60,6 +60,12 @@ const configSchema = z
     // they can be validated against the project id and NODE_ENV. Blank counts as absent.
     FIRESTORE_EMULATOR_HOST: blankAsAbsent,
     FIREBASE_AUTH_EMULATOR_HOST: blankAsAbsent,
+    // Graceful shutdown: after SIGTERM readiness returns 503 and the server keeps accepting for
+    // SHUTDOWN_DRAIN_MS so the load balancer notices (keep it above Traefik's health interval,
+    // 2 s); then SHUTDOWN_TIMEOUT_MS bounds app.close() before a forced exit 1. Defaults (3 s +
+    // 5 s) fit Docker's default 10 s stop grace; raise stop_grace_period if you raise these.
+    SHUTDOWN_DRAIN_MS: z.coerce.number().int().min(0).max(60_000).default(3000),
+    SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(1).max(120_000).default(5000),
   })
   .superRefine((env, ctx) => {
     const fail = (key: string, message: string) => {

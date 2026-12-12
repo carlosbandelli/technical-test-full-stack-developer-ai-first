@@ -24,6 +24,13 @@ describe('loadConfig', () => {
     expect(config.GEMINI_API_KEY).toBeUndefined();
   });
 
+  it('defaults the shutdown drain and timeout', () => {
+    const config = loadConfig({ ...EMULATORS });
+
+    expect(config.SHUTDOWN_DRAIN_MS).toBe(3000);
+    expect(config.SHUTDOWN_TIMEOUT_MS).toBe(5000);
+  });
+
   describe('REDIS_URL', () => {
     it('defaults to a local Redis', () => {
       expect(loadConfig({ ...EMULATORS }).REDIS_URL).toBe('redis://127.0.0.1:6379');

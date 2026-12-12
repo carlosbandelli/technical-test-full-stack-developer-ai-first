@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
+import { ReadinessState } from './modules/health/index.js';
 import { loadConfig } from './modules/shared/platform/config.js';
 
 // demo- project (the default) must come with the emulator hosts, see config.ts.
@@ -142,5 +143,70 @@ describe('buildApp', () => {
       expect(output).not.toContain('fake-secret-key');
       expect(output).toContain('[redacted]');
     });
+  });
+});
+
+describe('buildApp hardening and lifecycle', () => {
+  afterEach(async () => {
+    await Promise.all(apps.splice(0).map((app) => app.close()));
+  });
+
+  it('sets helmet headers with a deny-all CSP', async () => {
+    const app = await build();
+
+    const { headers } = await app.inject({ method: 'GET', url: '/health/live' });
+
+    expect(headers['content-security-policy']).toContain("default-src 'none'");
+    expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['x-powered-by']).toBeUndefined();
+    // Internal HTTP API behind the BFF/Traefik: TLS ends at the edge, so no HSTS here.
+    expect(headers['strict-transport-security']).toBeUndefined();
+  });
+
+  it('sends no CORS headers, even for a preflight', async () => {
+    const app = await build();
+
+    const response = await app.inject({
+      method: 'OPTIONS',
+      url: '/health/live',
+      headers: { origin: 'https://evil.example', 'access-control-request-method': 'GET' },
+    });
+
+    expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('keeps /health/ready 200 when the Redis probe fails', async () => {
+    const app = await build({ probes: { redis: () => Promise.reject(new Error('down')) } });
+
+    const response = await app.inject({ method: 'GET', url: '/health/ready' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json<{ dependencies: { redis: string } }>().dependencies.redis).toBe('down');
+  });
+
+  it('answers /health/ready 503 once the shared readiness state is shutting down', async () => {
+    const readiness = new ReadinessState();
+    const app = await build({ readiness });
+    readiness.beginShutdown();
+
+    const response = await app.inject({ method: 'GET', url: '/health/ready' });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.json<{ status: string }>().status).toBe('shutting_down');
+  });
+
+  it('runs every closable on close, even when one fails', async () => {
+    const closed: string[] = [];
+    const app = await build({
+      closables: [
+        () => Promise.reject(new Error('redis quit failed')),
+        () => Promise.resolve(void closed.push('firebase')),
+      ],
+    });
+
+    await app.close();
+
+    expect(closed).toEqual(['firebase']);
   });
 });
