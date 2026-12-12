@@ -6,7 +6,7 @@ Source of truth: [`docs/superpowers/specs/2026-12-10-smash-gift-messages-design.
 Spec skip reason: no root `spec.md`; the approved design doc above is the product contract (precedence: design > Plans.md).
 
 Board: GitHub Project "Smash — Full Stack AI-First" — **Epic > Story > Task**, columns **Todo / In Progress / Done**.
-Each Story below = one phase; each row = one Task issue. Status markers: `cc:TODO` → `cc:WIP` → `cc:done`; `cc:cut` = removed from scope (2026-12-12, user decision to save tokens: 10.2, the whole S12 and the whole S11).
+Each Story below = one phase; each row = one Task issue. Status markers: `cc:TODO` → `cc:WIP` → `cc:done`; `cc:cut` = removed from scope (2026-12-12, user decision to save tokens: 10.1, 10.2, 13.1, the whole S11 and the whole S12). Since then each task gets ONE reviewer (critical-adversarial-review).
 
 ## Definition of Done (every task)
 
@@ -123,7 +123,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 10.1 | Playwright E2E: `acme` and `globex` end to end (different voices), fallback without Gemini key, mobile viewport | E2E green against compose | 9.4, 7.2 | cc:TODO |
+| 10.1 | Playwright E2E: `acme` and `globex` end to end (different voices), fallback without Gemini key, mobile viewport | E2E green against compose | 9.4, 7.2 | cc:cut |
 | 10.2 | [feature:a11y] Accessibility audit (axe + keyboard) and fixes | No serious/critical axe violations | 9.4 | cc:cut |
 
 ## S11 — Feedback 👍/👎 (Epic E4, low priority) · agents: `backend-developer`, `nextjs-developer`
@@ -145,8 +145,8 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 13.1 | [skip:tdd] archify diagrams in `docs/diagramas/`: architecture, hexagon per module, suggestion and login sequences, Firestore ERD, breaker states | Diagrams validated by archify | 9.4, 7.3 | cc:TODO |
-| 13.2 | [skip:tdd] README in English (plan section 13) incl. "How we work (AI-first workflow)"; "How I used AI" left for the author | README followed from scratch works, no Firebase account | 13.1 | cc:TODO |
+| 13.1 | [skip:tdd] archify diagrams in `docs/diagramas/`: architecture, hexagon per module, suggestion and login sequences, Firestore ERD, breaker states | Diagrams validated by archify | 9.4, 7.3 | cc:cut |
+| 13.2 | [skip:tdd] README in English (plan section 13) incl. "How we work (AI-first workflow)"; "How I used AI" left for the author; **architecture as built** (Mermaid diagram: browser → Next.js BFF → Traefik → 2 API replicas → Firestore/Auth emulators, Redis, Gemini; modules/hexagon; login and suggestion flows); **screenshot and GIF of the app working** (login on acme, suggestions, fallback, globex with a different voice, 375 px) captured from the running compose stack into `docs/media/` (Playwright run from the scratchpad, not a project dependency; GIF assembled with Pillow) | README followed from scratch works, no Firebase account; images render on GitHub | 9.4, 7.3 | cc:TODO |
 | 13.3 | [skip:tdd] Fork `smash-gift/fullstack-dev-test`, branch `solution/fullstack-test`, open PR — **needs authorization** | PR open | 13.2 | cc:TODO |
 
 ## Pre-approval (事前確認)
