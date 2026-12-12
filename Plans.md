@@ -6,7 +6,7 @@ Source of truth: [`docs/superpowers/specs/2026-12-10-smash-gift-messages-design.
 Spec skip reason: no root `spec.md`; the approved design doc above is the product contract (precedence: design > Plans.md).
 
 Board: GitHub Project "Smash — Full Stack AI-First" — **Epic > Story > Task**, columns **Todo / In Progress / Done**.
-Each Story below = one phase; each row = one Task issue. Status markers: `cc:TODO` → `cc:WIP` → `cc:done`; `cc:cut` = removed from scope (2026-12-12, user decision to save tokens: 10.2 and the whole S12).
+Each Story below = one phase; each row = one Task issue. Status markers: `cc:TODO` → `cc:WIP` → `cc:done`; `cc:cut` = removed from scope (2026-12-12, user decision to save tokens: 10.2, the whole S12 and the whole S11).
 
 ## Definition of Done (every task)
 
@@ -130,8 +130,8 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 11.1 | `feedback` module: `POST /v1/suggestions/{requestId}/feedback` (`suggestionId`, `rating`), stored in `tenants/{tenantId}/feedback`, 204; `requestId` must exist in the caller's tenant | Use case + emulator + isolation tests | 6.4 | cc:TODO |
-| 11.2 | [feature:a11y] Thumbs up/down in the suggestion list via BFF | Component test + E2E step | 11.1, 9.4 | cc:TODO |
+| 11.1 | `feedback` module: `POST /v1/suggestions/{requestId}/feedback` (`suggestionId`, `rating`), stored in `tenants/{tenantId}/feedback`, 204; `requestId` must exist in the caller's tenant | Use case + emulator + isolation tests | 6.4 | cc:cut |
+| 11.2 | [feature:a11y] Thumbs up/down in the suggestion list via BFF | Component test + E2E step | 11.1, 9.4 | cc:cut |
 
 ## S12 — CI & final review (Epic E5) · agent: `devops-engineer`; review `code-reviewer` + `security-auditor`
 
