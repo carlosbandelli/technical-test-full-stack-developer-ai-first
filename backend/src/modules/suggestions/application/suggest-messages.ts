@@ -2,6 +2,9 @@ import { err, ok } from '../../shared/kernel/index.js';
 import type { Clock, IdGenerator, Result } from '../../shared/kernel/index.js';
 import type { SuggestionSet } from '../domain/index.js';
 import type { FallbackProvider } from './ports/fallback-provider.js';
+import { CrossReplicaGuard } from './cross-replica-guard.js';
+import type { LockTuning } from './cross-replica-guard.js';
+import type { GenerationLock } from './ports/generation-lock.js';
 import type {
   GeneratedMessages,
   GenerationFailure,
@@ -37,6 +40,10 @@ export interface SuggestMessagesDeps {
   readonly events: UseCaseEvents;
   readonly clock: Clock;
   readonly ids: IdGenerator;
+  // Cross-replica lock (design #16b). Optional: without it the use case is exactly the per-replica
+  // single-flight, which is also what runs when Redis is down.
+  readonly lock?: GenerationLock;
+  readonly lockTuning?: Partial<LockTuning>;
 }
 
 interface Served {
@@ -46,6 +53,19 @@ interface Served {
   readonly outputTokens: number;
   // Only on source 'fallback': followers re-emit the event with the leader's reason.
   readonly fallbackReason?: GenerationFailureReason;
+}
+
+const cacheServed = (messages: SuggestionSet): Served => ({
+  source: 'cache',
+  messages,
+  inputTokens: 0,
+  outputTokens: 0,
+});
+
+interface ServeOptions {
+  // The cache was just read by the guard: skip the re-read (one read, one failure metric).
+  readonly cacheChecked?: boolean;
+  readonly budgetMs?: number | undefined;
 }
 
 type LabelledKind = SuggestionCacheKey['occasion'];
@@ -78,7 +98,14 @@ export class SuggestMessages {
   // only while their flight is pending, so size is bounded by concurrent distinct keys.
   private readonly flights = new Map<string, Promise<Result<Served, QuotaExceeded>>>();
 
-  constructor(private readonly deps: SuggestMessagesDeps) {}
+  private readonly guard: CrossReplicaGuard | undefined;
+
+  constructor(private readonly deps: SuggestMessagesDeps) {
+    this.guard =
+      deps.lock === undefined
+        ? undefined
+        : new CrossReplicaGuard(deps.lock, deps.cache, deps.events, deps.clock, deps.lockTuning);
+  }
 
   async execute(
     input: SuggestMessagesInput,
@@ -125,24 +152,26 @@ export class SuggestMessages {
   private async serve(
     input: SuggestMessagesInput,
     key: SuggestionCacheKey,
+    options: ServeOptions = {},
   ): Promise<Result<Served, QuotaExceeded>> {
-    if (!input.regenerate) {
+    if (!input.regenerate && options.cacheChecked !== true) {
       const cached = await this.readCache(key);
       if (cached !== undefined) {
-        return ok({ source: 'cache', messages: cached, inputTokens: 0, outputTokens: 0 });
+        return ok(cacheServed(cached));
       }
     }
     const quota = await this.consumeQuota(input);
     if (!quota.ok) return quota;
-    return ok(await this.generateOrFallback(input, key, quota.value.ticket));
+    return ok(await this.generateOrFallback(input, key, quota.value.ticket, options.budgetMs));
   }
 
   // Single-flight (design #16a): the first request for a key leads and runs `serve`; identical
   // requests that arrive while it is in flight await its result instead of each paying for a model
   // call. The join happens synchronously (no await before the map lookup), so a burst cannot
   // slip past the check. A `regenerate` running at the same time on the same key is outside the
-  // flight and writes the cache last-writer-wins; accepted (#16a). This is the spot where task 6.7 wraps the leader's work in a
-  // cross-replica `GenerationLock`: the map only dedups inside one process.
+  // flight and writes the cache last-writer-wins; accepted (#16a). The map only dedups inside one
+  // process, so the leader's work runs under the cross-replica lock (`serveLocked`). A quota denial
+  // of the leader is still shared with its followers: the lock sits inside the flight.
   private async singleFlight(
     input: SuggestMessagesInput,
     key: SuggestionCacheKey,
@@ -151,7 +180,7 @@ export class SuggestMessages {
     const inFlight = this.flights.get(flightId);
     if (inFlight !== undefined) return this.follow(input, key, inFlight);
 
-    const flight = this.serve(input, key);
+    const flight = this.serveLocked(input, key);
     this.flights.set(flightId, flight);
     try {
       return await flight;
@@ -160,6 +189,40 @@ export class SuggestMessages {
       // check is defensive: only the leader deletes and nothing replaces an entry while pending,
       // but it guarantees we never drop a newer flight's entry.
       if (this.flights.get(flightId) === flight) this.flights.delete(flightId);
+    }
+  }
+
+  // Leader path under the cross-replica lock (design #16b); the protocol lives in
+  // CrossReplicaGuard. Any lock trouble (Redis down, wait timed out) degrades to the plain miss
+  // path: correct, just not deduplicated across replicas.
+  private async serveLocked(
+    input: SuggestMessagesInput,
+    key: SuggestionCacheKey,
+  ): Promise<Result<Served, QuotaExceeded>> {
+    if (this.guard === undefined) return this.serve(input, key);
+    const entry = await this.guard.enter(key);
+    switch (entry.kind) {
+      case 'filled':
+        return ok(cacheServed(entry.messages));
+      case 'out-of-budget': {
+        // The wait ate the request budget: no model call, no quota, and not cached.
+        this.deps.events.fallbackServed('timeout');
+        return ok({
+          source: 'fallback',
+          messages: await this.fallbackMessages(input),
+          fallbackReason: 'timeout',
+          inputTokens: 0,
+          outputTokens: 0,
+        });
+      }
+      case 'unguarded':
+        return this.serve(input, key, { cacheChecked: true, budgetMs: entry.budgetMs });
+      case 'lead':
+        try {
+          return await this.serve(input, key, { budgetMs: entry.budgetMs });
+        } finally {
+          await this.guard.leave(entry.handle);
+        }
     }
   }
 
@@ -231,16 +294,22 @@ export class SuggestMessages {
     input: SuggestMessagesInput,
     key: SuggestionCacheKey,
     quotaTicket: QuotaTicket | undefined,
+    budgetMs?: number,
   ): Promise<Served> {
     const { generator, events } = this.deps;
     let outcome: Result<GeneratedMessages, GenerationFailure>;
     try {
-      outcome = await generator.generate({
-        tenant: input.tenant,
-        occasion: input.occasion,
-        relationship: input.relationship,
-        locale: input.locale,
-      });
+      outcome = await generator.generate(
+        {
+          tenant: input.tenant,
+          occasion: input.occasion,
+          relationship: input.relationship,
+          locale: input.locale,
+        },
+        // After waiting on the lock, the model only gets what is left of the request budget; an
+        // aborted call ends as 'timeout', i.e. the normal fallback path.
+        budgetMs === undefined ? {} : { signal: AbortSignal.timeout(budgetMs) },
+      );
     } catch {
       // The error is dropped: SDK errors can echo the prompt, which holds user text.
       outcome = err({ reason: 'unexpected' });

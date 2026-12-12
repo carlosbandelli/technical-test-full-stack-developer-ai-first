@@ -13,6 +13,7 @@ import type {
   MessageGenerator,
   TokenUsage,
 } from '../ports/message-generator.js';
+import type { GenerationLock, LockHandle } from '../ports/generation-lock.js';
 import type { SuggestionCache, SuggestionCacheKey } from '../ports/suggestion-cache.js';
 import type {
   SuggestionHistoryEntry,
@@ -84,6 +85,7 @@ export class SequentialIdGenerator implements IdGenerator {
 export class FakeGenerator implements MessageGenerator {
   promptVersion = 'v1';
   readonly calls: GenerationRequest[] = [];
+  readonly optionsSeen: GenerateOptions[] = [];
   result: Result<GeneratedMessages, GenerationFailure> = ok({
     messages: LLM_SET,
     usage: { inputTokens: 120, outputTokens: 45 },
@@ -114,6 +116,7 @@ export class FakeGenerator implements MessageGenerator {
     // Same contract as a real adapter: an aborted caller gets 'timeout', no call is recorded.
     if (options.signal?.aborted === true) return err({ reason: 'timeout' });
     this.calls.push(request);
+    this.optionsSeen.push(options);
     this.onCall?.();
     if (this.gate !== undefined) await this.gate;
     if (this.throwWith !== undefined) throw this.throwWith;
@@ -183,6 +186,33 @@ export class FakeQuota implements UsageQuota {
   release(_tenantId: TenantId, ticket: string): Promise<void> {
     this.releases += 1;
     this.releasedTickets.push(ticket);
+    if (this.failRelease) return Promise.reject(new Error('redis down'));
+    return Promise.resolve();
+  }
+}
+
+// Single-process stand-in for the Redis lock. `held` makes acquire answer "someone else has it";
+// `onAcquire` lets a test change the world at that exact moment (e.g. the winner fills the cache).
+export class FakeLock implements GenerationLock {
+  readonly acquired: SuggestionCacheKey[] = [];
+  readonly ttls: number[] = [];
+  readonly released: LockHandle[] = [];
+  held = false;
+  failAcquire = false;
+  failRelease = false;
+  onAcquire: (() => void) | undefined;
+
+  acquire(key: SuggestionCacheKey, ttlMs: number): Promise<LockHandle | undefined> {
+    this.acquired.push(key);
+    this.ttls.push(ttlMs);
+    this.onAcquire?.();
+    if (this.failAcquire) return Promise.reject(new Error('redis down'));
+    if (this.held) return Promise.resolve(undefined);
+    return Promise.resolve({ name: 'lock', token: `token-${String(this.acquired.length)}` });
+  }
+
+  release(handle: LockHandle): Promise<void> {
+    this.released.push(handle);
     if (this.failRelease) return Promise.reject(new Error('redis down'));
     return Promise.resolve();
   }

@@ -7,6 +7,7 @@ export interface DependencyOperations {
   readonly quota: 'consume' | 'release';
   readonly history: 'save';
   readonly fallback: 'get';
+  readonly lock: 'acquire' | 'release';
 }
 export type DependencyName = keyof DependencyOperations;
 export type DependencyOperation<D extends DependencyName = DependencyName> =

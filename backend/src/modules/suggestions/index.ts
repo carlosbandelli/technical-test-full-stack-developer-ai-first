@@ -24,6 +24,7 @@ export type {
   MessageGenerator,
   TokenUsage,
 } from './application/ports/message-generator.js';
+export type { GenerationLock, LockHandle } from './application/ports/generation-lock.js';
 export type { SuggestionCache, SuggestionCacheKey } from './application/ports/suggestion-cache.js';
 export type {
   SuggestionHistoryEntry,

@@ -5,6 +5,7 @@ import { systemClock, TenantId } from '../../../../shared/kernel/index.js';
 import { createRedisClient } from '../../../../shared/platform/redis.js';
 import type { SuggestionCacheKey } from '../../../application/ports/suggestion-cache.js';
 import { unwrap } from '../../../domain/testing.js';
+import { RedisGenerationLock } from './redis-generation-lock.js';
 import { RedisSuggestionCache } from './redis-suggestion-cache.js';
 import { RedisUsageQuota } from './redis-usage-quota.js';
 import { makeSet } from './testing/helpers.js';
@@ -44,6 +45,11 @@ describe('Redis adapters with Redis down', () => {
     [
       'quota.release',
       (r: Redis) => new RedisUsageQuota(r, systemClock).release(tenantId, '2026-12'),
+    ],
+    ['lock.acquire', (r: Redis) => new RedisGenerationLock(r).acquire(key, 10_000)],
+    [
+      'lock.release',
+      (r: Redis) => new RedisGenerationLock(r).release({ name: 'lock:x', token: 't' }),
     ],
   ])('%s rejects fast instead of hanging', async (_name, call) => {
     const start = performance.now();
