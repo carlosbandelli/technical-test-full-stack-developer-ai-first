@@ -15,7 +15,7 @@ import type {
   DependencyOperation,
   UseCaseEvents,
 } from './ports/use-case-events.js';
-import type { UsageQuota } from './ports/usage-quota.js';
+import type { QuotaTicket, UsageQuota } from './ports/usage-quota.js';
 import type {
   QuotaExceeded,
   SuggestMessagesInput,
@@ -134,7 +134,7 @@ export class SuggestMessages {
     }
     const quota = await this.consumeQuota(input);
     if (!quota.ok) return quota;
-    return ok(await this.generateOrFallback(input, key, quota.value.consumed));
+    return ok(await this.generateOrFallback(input, key, quota.value.ticket));
   }
 
   // Single-flight (design #16a): the first request for a key leads and runs `serve`; identical
@@ -212,27 +212,27 @@ export class SuggestMessages {
   // Fail-open: a Redis outage must not turn into "no suggestions for anyone".
   private async consumeQuota(
     input: SuggestMessagesInput,
-  ): Promise<Result<{ readonly consumed: boolean }, QuotaExceeded>> {
+  ): Promise<Result<{ readonly ticket: QuotaTicket | undefined }, QuotaExceeded>> {
     try {
       const decision = await this.deps.quota.tryConsume(input.tenant.id, input.tenant.monthlyQuota);
       if (!decision.allowed) {
         this.deps.events.quotaExceeded();
         return err({ code: 'QUOTA_EXCEEDED', retryAfterSeconds: decision.retryAfterSeconds });
       }
-      return ok({ consumed: true });
+      return ok({ ticket: decision.ticket });
     } catch (error) {
       this.dependencyFailed('quota', 'consume', error);
       // Nothing was consumed, so a later fallback must not release a unit it never took.
-      return ok({ consumed: false });
+      return ok({ ticket: undefined });
     }
   }
 
   private async generateOrFallback(
     input: SuggestMessagesInput,
     key: SuggestionCacheKey,
-    quotaConsumed: boolean,
+    quotaTicket: QuotaTicket | undefined,
   ): Promise<Served> {
-    const { generator, cache, events } = this.deps;
+    const { generator, events } = this.deps;
     let outcome: Result<GeneratedMessages, GenerationFailure>;
     try {
       outcome = await generator.generate({
@@ -248,11 +248,10 @@ export class SuggestMessages {
 
     if (outcome.ok) {
       const { messages, usage } = outcome.value;
-      try {
-        await cache.set(key, messages); // on regenerate this overwrites the previous entry
-      } catch (error) {
-        this.dependencyFailed('cache', 'set', error);
-      }
+      // Fire-and-forget like history: the answer is already in hand, and a Redis that hangs must
+      // not add its timeout to the response. On regenerate this overwrites the previous entry.
+      // `writeCache` never rejects.
+      void this.writeCache(key, messages);
       return {
         source: 'llm',
         messages,
@@ -264,7 +263,7 @@ export class SuggestMessages {
     const { reason, usage } = outcome.error;
     events.fallbackServed(reason);
     // Design #12: the quota counts only real LLM calls, so give the unit back on every fallback.
-    if (quotaConsumed) await this.releaseQuota(input);
+    if (quotaTicket !== undefined) await this.releaseQuota(input, quotaTicket);
     // Never cached: a transient failure must not freeze generic text for the whole cache TTL.
     const messages = await this.fallbackMessages(input);
     return {
@@ -277,9 +276,17 @@ export class SuggestMessages {
     };
   }
 
-  private async releaseQuota(input: SuggestMessagesInput): Promise<void> {
+  private async writeCache(key: SuggestionCacheKey, messages: SuggestionSet): Promise<void> {
     try {
-      await this.deps.quota.release(input.tenant.id);
+      await this.deps.cache.set(key, messages);
+    } catch (error) {
+      this.dependencyFailed('cache', 'set', error);
+    }
+  }
+
+  private async releaseQuota(input: SuggestMessagesInput, ticket: QuotaTicket): Promise<void> {
+    try {
+      await this.deps.quota.release(input.tenant.id, ticket);
     } catch (error) {
       this.dependencyFailed('quota', 'release', error);
     }

@@ -35,6 +35,19 @@ const configSchema = z
     // default thinking, which is slower and bills extra output tokens.
     GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
     LLM_PROVIDER: z.enum(['gemini']).default('gemini'),
+    // Redis only backs the suggestion cache and the usage quota, both fail-open, so a wrong or
+    // unreachable URL degrades to "no cache, no quota" instead of blocking the boot. The default
+    // targets a local Redis (docker compose overrides it with the service name). The URL may
+    // carry a password: it is never logged.
+    // Only the scheme is checked: a bare host:port or an http URL would otherwise be accepted and
+    // fail later, at the first command, as a silently "down" Redis. Blank counts as absent.
+    REDIS_URL: z.preprocess(
+      (value) => (typeof value === 'string' ? value.trim() || undefined : value),
+      z
+        .string()
+        .regex(/^rediss?:\/\//)
+        .default('redis://127.0.0.1:6379'),
+    ),
     // Firebase project ids are 6 to 30 characters: lowercase letters, digits and hyphens, starting
     // with a letter and not ending with a hyphen. A `demo-` id is the Firebase convention for
     // "emulator only": the emulators accept it and the CLI warns on real use, but the Admin SDK

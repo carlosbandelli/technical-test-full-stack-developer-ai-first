@@ -197,6 +197,31 @@ describe('fallback', () => {
     expect(quota.releases).toBe(0);
   });
 
+  it('releases with the ticket that tryConsume returned (month-boundary safe)', async () => {
+    quota.decision = { allowed: true, ticket: '2026-12' };
+    generator.failWith('timeout');
+    unwrap(await useCase.execute(makeInput()));
+    expect(quota.releasedTickets).toEqual(['2026-12']);
+  });
+
+  it('does not wait for a cache write that never settles', async () => {
+    cache.hangSet = true;
+    const out = unwrap(await useCase.execute(makeInput()));
+    expect(out.source).toBe('llm');
+  });
+
+  it('reports a failed cache write without delaying or failing the response', async () => {
+    cache.failSet = true;
+    const out = unwrap(await useCase.execute(makeInput()));
+    await flushAsync();
+    expect(out.source).toBe('llm');
+    expect(events.failures).toContainEqual({
+      dependency: 'cache',
+      operation: 'set',
+      errorName: 'Error',
+    });
+  });
+
   it('keeps the unit consumed on llm success', async () => {
     unwrap(await useCase.execute(makeInput()));
     expect(quota.net).toBe(1);

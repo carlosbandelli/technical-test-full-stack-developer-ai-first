@@ -29,7 +29,7 @@ export type {
   SuggestionHistoryEntry,
   SuggestionHistoryRepository,
 } from './application/ports/suggestion-history-repository.js';
-export type { QuotaDecision, UsageQuota } from './application/ports/usage-quota.js';
+export type { QuotaDecision, QuotaTicket, UsageQuota } from './application/ports/usage-quota.js';
 export type {
   DependencyName,
   DependencyOperations,

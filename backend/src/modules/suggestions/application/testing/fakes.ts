@@ -131,6 +131,8 @@ export class FakeCache implements SuggestionCache {
   readonly sets: { key: SuggestionCacheKey; messages: SuggestionSet }[] = [];
   failGet = false;
   failSet = false;
+  // Simulates a Redis that never answers a write: the promise stays pending.
+  hangSet = false;
   // Lets a test move the fake clock during a read (cache latency).
   onGet: (() => void) | undefined;
 
@@ -147,6 +149,7 @@ export class FakeCache implements SuggestionCache {
 
   set(key: SuggestionCacheKey, messages: SuggestionSet): Promise<void> {
     this.sets.push({ key, messages });
+    if (this.hangSet) return new Promise<void>(() => undefined);
     if (this.failSet) return Promise.reject(new Error('redis down'));
     this.store.set(FakeCache.keyOf(key), messages);
     return Promise.resolve();
@@ -158,7 +161,7 @@ export class FakeQuota implements UsageQuota {
   releases = 0;
   consumed = 0;
   readonly limits: number[] = [];
-  decision: QuotaDecision = { allowed: true };
+  decision: QuotaDecision = { allowed: true, ticket: 'ticket-1' };
   fail = false;
   failRelease = false;
 
@@ -175,8 +178,11 @@ export class FakeQuota implements UsageQuota {
     return Promise.resolve(this.decision);
   }
 
-  release(): Promise<void> {
+  readonly releasedTickets: string[] = [];
+
+  release(_tenantId: TenantId, ticket: string): Promise<void> {
     this.releases += 1;
+    this.releasedTickets.push(ticket);
     if (this.failRelease) return Promise.reject(new Error('redis down'));
     return Promise.resolve();
   }

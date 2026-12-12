@@ -24,6 +24,35 @@ describe('loadConfig', () => {
     expect(config.GEMINI_API_KEY).toBeUndefined();
   });
 
+  describe('REDIS_URL', () => {
+    it('defaults to a local Redis', () => {
+      expect(loadConfig({ ...EMULATORS }).REDIS_URL).toBe('redis://127.0.0.1:6379');
+    });
+
+    it('treats a blank value as absent (docker compose ${REDIS_URL:-})', () => {
+      expect(loadConfig({ ...EMULATORS, REDIS_URL: '  ' }).REDIS_URL).toBe(
+        'redis://127.0.0.1:6379',
+      );
+    });
+
+    it.each(['redis://cache:6379', 'rediss://:secret@cache.example.com:6380/1'])(
+      'accepts %s',
+      (url) => {
+        expect(loadConfig({ ...EMULATORS, REDIS_URL: url }).REDIS_URL).toBe(url);
+      },
+    );
+
+    it.each(['http://cache:6379', 'cache:6379', 'not a url'])(
+      'rejects %s and names only the key',
+      (url) => {
+        const attempt = () => loadConfig({ ...EMULATORS, REDIS_URL: `${url}SECRET-xyz` });
+        expect(attempt).toThrow(ConfigError);
+        expect(attempt).toThrow(/REDIS_URL/);
+        expect(attempt).not.toThrow(/SECRET/);
+      },
+    );
+  });
+
   it('defaults REPLICA_ID to the hostname', () => {
     expect(loadConfig({ ...EMULATORS }).REPLICA_ID).toBe(os.hostname());
   });

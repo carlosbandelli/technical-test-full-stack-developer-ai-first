@@ -134,5 +134,7 @@ describe('architecture rules (dependency-cruiser)', () => {
     expect(await violations(root, 'error')).toEqual([]);
     const out = await cruiseWorkspace(root, 'backend');
     expect(out.summary.totalCruised).toBeGreaterThan(0);
-  });
+    // Two full cruises of a growing tree: the 5 s default is too tight and flaked once Redis
+    // adapters landed.
+  }, 30_000);
 });
