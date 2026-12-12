@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { FinishReason, GenerateContentResponse } from '@google/genai';
+import { ApiError, FinishReason, GenerateContentResponse } from '@google/genai';
 import type { StartedRedisContainer } from '@testcontainers/redis';
 import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
@@ -234,4 +234,46 @@ describe('composition root end to end', () => {
     expect(createModels).toHaveBeenCalledTimes(1);
     expect(generateContent).toHaveBeenCalledTimes(1);
   });
+
+  // Plan section 12 "flow and fallback", composed: the unit tests prove the retry policy and the
+  // fallback separately; this proves the real chain (factory -> resilience -> use case -> HTTP) turns
+  // each provider failure into a 200 fallback, retrying only the transient ones.
+  const answerWith = (finishReason: FinishReason, text: string) =>
+    Object.assign(new GenerateContentResponse(), {
+      candidates: [{ content: { role: 'model', parts: [{ text }] }, finishReason }],
+    });
+  it.each([
+    ['429', () => new ApiError({ status: 429, message: 'SENTINEL-PROVIDER' }), 3],
+    ['503', () => new ApiError({ status: 503, message: 'SENTINEL-PROVIDER' }), 3],
+    ['400', () => new ApiError({ status: 400, message: 'SENTINEL-PROVIDER' }), 1],
+    ['401', () => new ApiError({ status: 401, message: 'SENTINEL-PROVIDER' }), 1],
+    ['403', () => new ApiError({ status: 403, message: 'SENTINEL-PROVIDER' }), 1],
+    ['SAFETY', () => answerWith(FinishReason.SAFETY, '{"messages":["a","b"]}'), 1],
+    ['invalid JSON', () => answerWith(FinishReason.STOP, 'not json SENTINEL-PROVIDER'), 1],
+  ])(
+    'provider %s ends as a 200 fallback after the right number of attempts',
+    async (_name, failure, attempts) => {
+      const keyed = loadConfig({
+        FIRESTORE_EMULATOR_HOST: process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080',
+        FIREBASE_AUTH_EMULATOR_HOST: authHost,
+        NODE_ENV: 'test',
+        LOG_LEVEL: 'silent',
+        REDIS_URL: redisContainer.getConnectionUrl(),
+        GEMINI_API_KEY: 'not-a-real-key',
+      });
+      const generateContent = vi.fn(() => {
+        const outcome = failure();
+        return outcome instanceof Error ? Promise.reject(outcome) : Promise.resolve(outcome);
+      });
+      const app = await start({ createModels: vi.fn(() => ({ generateContent })) }, keyed);
+
+      const response = await suggest(app, `fb-${randomUUID().slice(0, 8)}`);
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json<{ source: string }>().source).toBe('fallback');
+      expect(generateContent).toHaveBeenCalledTimes(attempts);
+      expect(response.body).not.toContain('SENTINEL');
+    },
+    20_000,
+  );
 });

@@ -6,6 +6,7 @@ import type { SuggestionCacheKey } from '../../../application/ports/suggestion-c
 import { makeSet } from './testing/helpers.js';
 import { buildSuggestionCacheKey } from './cache-key.js';
 import { RedisSuggestionCache } from './redis-suggestion-cache.js';
+import { runSuggestionCacheContract } from './suggestion-cache.contract.js';
 import { startRedis, waitUntilReady } from './testing/redis-container.js';
 
 // Needs Docker (Testcontainers) but not the Firebase emulators.
@@ -35,6 +36,8 @@ afterAll(async () => {
   (redis as Redis | undefined)?.disconnect();
   await (container as StartedRedisContainer | undefined)?.stop();
 });
+
+runSuggestionCacheContract('RedisSuggestionCache x real Redis', () => cache);
 
 describe('RedisSuggestionCache (real Redis)', () => {
   it('misses on an unknown key', async () => {

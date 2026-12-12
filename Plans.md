@@ -108,7 +108,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 |---|---|---|---|---|
 | 8.1 | [feature:security] Tenant isolation: `acme` never reads `globex` history/config/templates; cache key per tenant | Emulator tests green | 6.4 | cc:done |
 | 8.2 | Stateless proof: rate limit/quota shared by 2 API instances (same Redis); session created on one accepted by the other | Tests green | 6.3 | cc:done |
-| 8.3 | Coverage audit vs plan section 12; error responses never leak stack/provider message | Gap list empty or turned into tests | 8.1, 8.2 | cc:TODO |
+| 8.3 | Coverage audit vs plan section 12; error responses never leak stack/provider message | Gap list empty or turned into tests | 8.1, 8.2 | cc:done |
 
 ## S9 — Frontend (Epic E4) · agent: `nextjs-developer` (+ `react-specialist`)
 
