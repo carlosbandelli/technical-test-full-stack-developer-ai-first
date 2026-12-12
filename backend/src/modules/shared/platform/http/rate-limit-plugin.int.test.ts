@@ -3,7 +3,7 @@ import { RedisContainer } from '@testcontainers/redis';
 import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TenantId } from '../../kernel/index.js';
 import { envelopeErrorHandler } from '../http-error.js';
 import { createRedisClient } from '../redis.js';
@@ -16,9 +16,17 @@ const REDIS_IMAGE = 'redis:7.4.2-alpine';
 let container: StartedRedisContainer;
 const clients: Redis[] = [];
 const apps: FastifyInstance[] = [];
+// Every Redis failure the store absorbed. In the healthy-Redis tests any entry means the shared
+// counter was bypassed (local fallback) and the assertions are meaningless.
+let fallbacks: string[] = [];
 
 const newClient = async (url: string): Promise<Redis> => {
-  const client = createRedisClient({ REDIS_URL: url });
+  // Test-only: the 200 ms production command timeout is a fail-fast guard, and in a full
+  // integration run (emulators + several containers on one machine) a healthy Redis can answer
+  // slower than that. A timeout makes the store fall back to local counters (and the latch keeps
+  // it there for 5 s), which voids the shared-counter assertions: observed as the intermittent
+  // "Command timed out" failure. Production keeps 200 ms; the outage case has its own client.
+  const client = createRedisClient({ REDIS_URL: url }, { commandTimeoutMs: 5000 });
   clients.push(client);
   if (client.status !== 'ready') {
     await new Promise<void>((resolve) => client.once('ready', resolve));
@@ -53,23 +61,46 @@ async function replica(redis: Redis, options: RateLimitPluginOptions): Promise<F
     }
     done();
   });
-  await app.register(rateLimitPlugin, { redis, ...options });
+  await app.register(rateLimitPlugin, {
+    redis,
+    onRedisError: (error) => {
+      fallbacks.push(error instanceof Error ? error.message : String(error));
+    },
+    ...options,
+  });
   app.post('/v1/suggestions', () => ({ ok: true }));
   await app.ready();
   return app;
 }
-const post = (app: FastifyInstance, user = 'u1') =>
-  app.inject({
+// Fails loudly and says why, instead of a confusing 200-vs-429 mismatch.
+const expectNoFallback = () => {
+  expect(
+    fallbacks,
+    `rate limit store fell back to local counters (Redis errors: ${fallbacks.join(' | ')}); the shared-counter assertions are void`,
+  ).toEqual([]);
+};
+
+let redisExpectedDown = false;
+const post = async (app: FastifyInstance, user = 'u1') => {
+  const response = await app.inject({
     method: 'POST',
     url: '/v1/suggestions',
     headers: { 'x-test-user': user },
     payload: {},
     remoteAddress: '10.9.9.9',
   });
+  // Checked right after each request so the failure points at the cause, not at a status code.
+  if (!redisExpectedDown) expectNoFallback();
+  return response;
+};
 
 beforeAll(async () => {
   container = await new RedisContainer(REDIS_IMAGE).start();
 }, 120_000);
+beforeEach(() => {
+  fallbacks = [];
+  redisExpectedDown = false;
+});
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.close()));
   await clients[0]?.flushall();
@@ -123,6 +154,7 @@ describe('rate limit plugin with Redis', () => {
 
   it('Redis down: requests are still served, under a conservative local limit', async () => {
     // A closed port: the client never connects, every command fails fast.
+    redisExpectedDown = true;
     const dead = createRedisClient({ REDIS_URL: 'redis://127.0.0.1:1' });
     clients.push(dead);
     const app = await replica(dead, { userMax: 4, fallbackDivisor: 2 });

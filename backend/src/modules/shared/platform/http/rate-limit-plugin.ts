@@ -24,6 +24,9 @@ export interface RateLimitPluginOptions {
   readonly generationRoutes?: readonly string[];
   // See ResilientRateLimitStore.
   readonly fallbackDivisor?: number;
+  // Called on EVERY Redis failure of the store (the log line is throttled, this is not). Lets a
+  // test or a metric see that the shared counter was bypassed.
+  readonly onRedisError?: (error: unknown) => void;
 }
 
 const DEFAULTS = {
@@ -103,6 +106,7 @@ export const rateLimitPlugin: FastifyPluginAsync<RateLimitPluginOptions> = async
     fallbackDivisor: options.redis === undefined ? 1 : options.fallbackDivisor,
     onRedisError: (error) => {
       if (options.redis === undefined) return;
+      options.onRedisError?.(error);
       const now = Date.now();
       if (now - lastErrorLogAt < ERROR_LOG_INTERVAL_MS) return;
       lastErrorLogAt = now;

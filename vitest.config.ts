@@ -19,6 +19,13 @@ export default defineConfig({
           // firebase/ holds the Firestore security-rules tests (task 2.1).
           include: ['{backend,web}/src/**/*.int.test.{ts,tsx}', 'firebase/**/*.int.test.ts'],
           exclude: ['**/node_modules/**'],
+          // One file at a time: every file shares the same emulators (Auth users, Firestore data)
+          // and several start their own Redis container. Running them in parallel made timing-
+          // sensitive tests flaky (2 s history write deadline, 200 ms Redis command timeout,
+          // listUsers-based seed checks) without testing anything the app actually does.
+          fileParallelism: false,
+          testTimeout: 20_000,
+          hookTimeout: 120_000,
         },
       },
     ],
