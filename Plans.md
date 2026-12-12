@@ -6,7 +6,7 @@ Source of truth: [`docs/superpowers/specs/2026-12-10-smash-gift-messages-design.
 Spec skip reason: no root `spec.md`; the approved design doc above is the product contract (precedence: design > Plans.md).
 
 Board: GitHub Project "Smash — Full Stack AI-First" — **Epic > Story > Task**, columns **Todo / In Progress / Done**.
-Each Story below = one phase; each row = one Task issue. Status markers: `cc:TODO` → `cc:WIP` → `cc:done`.
+Each Story below = one phase; each row = one Task issue. Status markers: `cc:TODO` → `cc:WIP` → `cc:done`; `cc:cut` = removed from scope (2026-12-12, user decision to save tokens: 10.2 and the whole S12).
 
 ## Definition of Done (every task)
 
@@ -124,7 +124,7 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
 | 10.1 | Playwright E2E: `acme` and `globex` end to end (different voices), fallback without Gemini key, mobile viewport | E2E green against compose | 9.4, 7.2 | cc:TODO |
-| 10.2 | [feature:a11y] Accessibility audit (axe + keyboard) and fixes | No serious/critical axe violations | 9.4 | cc:TODO |
+| 10.2 | [feature:a11y] Accessibility audit (axe + keyboard) and fixes | No serious/critical axe violations | 9.4 | cc:cut |
 
 ## S11 — Feedback 👍/👎 (Epic E4, low priority) · agents: `backend-developer`, `nextjs-developer`
 
@@ -137,15 +137,15 @@ Each Story below = one phase; each row = one Task issue. Status markers: `cc:TOD
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 12.1 | [skip:tdd] GitHub Actions: lint, typecheck, test, depcruise, `npm audit`, gitleaks, Docker build + Trivy, E2E; CI needs a JDK 21 for the emulators; `firebase-tools` (dev-only, npm audit: `tar` high) never in runtime images | CI green on main | 8.3, 10.1 | cc:TODO |
-| 12.3 | [skip:tdd] Independent CI/CD per app (design #17): Turborepo for `--affected` and `turbo prune --docker`; workflows `api.yml` and `web.yml`, each running only when its app is affected; own image per app tagged `<app>-<sha>`; the backend exports the `/v1` contract as an OpenAPI file (`backend/openapi.json`, generated and checked in CI) which is an **input of both** apps' affected detection, so a contract change runs the BFF contract test too; no shared code package between `web` and `backend`; **replaces the single 12.1 workflow**; E2E (needs both apps) runs in a third workflow `e2e.yml` triggered when either app is affected. Publishing images / real deploy → **needs authorization** | A change only in `web/` runs only `web.yml` (and vice versa); a lockfile change touching only one workspace triggers only that app; root config change triggers both CI but each CD only if its build hash changed | 12.1 | cc:TODO |
-| 12.2 | Final review of the whole repo; fixes | No critical/high findings open | 12.1, 12.3 | cc:TODO |
+| 12.1 | [skip:tdd] GitHub Actions: lint, typecheck, test, depcruise, `npm audit`, gitleaks, Docker build + Trivy, E2E; CI needs a JDK 21 for the emulators; `firebase-tools` (dev-only, npm audit: `tar` high) never in runtime images | CI green on main | 8.3, 10.1 | cc:cut |
+| 12.3 | [skip:tdd] Independent CI/CD per app (design #17): Turborepo for `--affected` and `turbo prune --docker`; workflows `api.yml` and `web.yml`, each running only when its app is affected; own image per app tagged `<app>-<sha>`; the backend exports the `/v1` contract as an OpenAPI file (`backend/openapi.json`, generated and checked in CI) which is an **input of both** apps' affected detection, so a contract change runs the BFF contract test too; no shared code package between `web` and `backend`; **replaces the single 12.1 workflow**; E2E (needs both apps) runs in a third workflow `e2e.yml` triggered when either app is affected. Publishing images / real deploy → **needs authorization** | A change only in `web/` runs only `web.yml` (and vice versa); a lockfile change touching only one workspace triggers only that app; root config change triggers both CI but each CD only if its build hash changed | 12.1 | cc:cut |
+| 12.2 | Final review of the whole repo; fixes | No critical/high findings open | 12.1, 12.3 | cc:cut |
 
 ## S13 — Docs & delivery (Epic E5) · agent: `technical-writer`; diagrams with archify
 
 | Task | Content | DoD | Depends | Status |
 |---|---|---|---|---|
-| 13.1 | [skip:tdd] archify diagrams in `docs/diagramas/`: architecture, hexagon per module, suggestion and login sequences, Firestore ERD, breaker states | Diagrams validated by archify | 12.2 | cc:TODO |
+| 13.1 | [skip:tdd] archify diagrams in `docs/diagramas/`: architecture, hexagon per module, suggestion and login sequences, Firestore ERD, breaker states | Diagrams validated by archify | 9.4, 7.3 | cc:TODO |
 | 13.2 | [skip:tdd] README in English (plan section 13) incl. "How we work (AI-first workflow)"; "How I used AI" left for the author | README followed from scratch works, no Firebase account | 13.1 | cc:TODO |
 | 13.3 | [skip:tdd] Fork `smash-gift/fullstack-dev-test`, branch `solution/fullstack-test`, open PR — **needs authorization** | PR open | 13.2 | cc:TODO |
 
